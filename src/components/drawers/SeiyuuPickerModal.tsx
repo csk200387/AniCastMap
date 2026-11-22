@@ -115,7 +115,7 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        className="sc-glass flex max-h-[88vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl outline-none"
+        className="sc-surface flex max-h-[88vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl outline-none"
       >
         <header className="shrink-0 border-b border-white/8 p-4">
           <div className="flex items-start justify-between gap-3">

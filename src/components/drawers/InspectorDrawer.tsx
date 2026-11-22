@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, ArrowUpRight, Crown, Loader2, MapPin, Plus, RotateCw, X } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Crown, Loader2, Plus, RotateCw, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   animeNodeId,
@@ -162,8 +162,7 @@ export interface InspectorPanelProps {
   onFocusCluster?: () => void;
   onSelectVA?: (vaNodeId: string) => void;
   variant?: 'desktop' | 'phone';
-  /** Optional button in the inspector header (e.g. "지도에서 보기"). */
-  onFocusOnMap?: () => void;
+  /** Optional button in the inspector header (e.g. the phone sheet's collapse). */
   extraHeaderAction?: ReactNode;
 }
 
@@ -176,7 +175,6 @@ export function InspectorPanel({
   onFocusCluster,
   onSelectVA,
   variant = 'desktop',
-  onFocusOnMap,
   extraHeaderAction,
 }: InspectorPanelProps) {
   const locale = useGraphStore((s) => s.locale);
@@ -194,7 +192,6 @@ export function InspectorPanel({
         variant={variant}
         onClose={onClose}
         onFocusAnime={(animeId) => (onFocusAnime ? onFocusAnime(animeId) : focusNode(animeNodeId(animeId)))}
-        onFocusOnMap={onFocusOnMap}
         extraHeaderAction={extraHeaderAction}
       />
     );
@@ -211,7 +208,6 @@ export function InspectorPanel({
       onClose={onClose}
       onSelectVA={(id) => (onSelectVA ? onSelectVA(id) : selectNode(id))}
       onFocusCluster={() => (onFocusCluster ? onFocusCluster() : focusNode(node.id))}
-      onFocusOnMap={onFocusOnMap}
       extraHeaderAction={extraHeaderAction}
     />
   );
@@ -240,7 +236,7 @@ export function InspectorDrawer({ dataSource }: InspectorDrawerProps) {
             exit={{ x: 380, opacity: 0 }}
             transition={DRAWER_SPRING}
             aria-label={selectedNode.kind === 'VOICE_ACTOR' ? t.seiyuu : t.castInGraph}
-            className="sc-glass pointer-events-auto absolute top-3 right-3 bottom-3 flex w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl"
+            className="sc-panel pointer-events-auto absolute inset-y-0 right-0 flex w-[380px] max-w-[calc(100vw-24px)] flex-col overflow-hidden border-l border-line"
           >
             <InspectorPanel
               node={selectedNode}
@@ -270,7 +266,6 @@ interface VoiceActorInspectorProps {
   variant?: 'desktop' | 'phone';
   onClose?: () => void;
   onFocusAnime: (animeId: number) => void;
-  onFocusOnMap?: () => void;
   extraHeaderAction?: ReactNode;
 }
 
@@ -282,7 +277,6 @@ function VoiceActorInspector({
   variant = 'desktop',
   onClose,
   onFocusAnime,
-  onFocusOnMap,
   extraHeaderAction,
 }: VoiceActorInspectorProps) {
   const t = useT();
@@ -360,22 +354,6 @@ function VoiceActorInspector({
             {onClose && <CloseButton onClose={onClose} isPhone={isPhone} />}
           </div>
         </div>
-        {onFocusOnMap && (
-          <div className="mt-3">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.98 }}
-              onClick={onFocusOnMap}
-              className={cx(
-                'flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-[13px] font-medium whitespace-nowrap break-keep text-white transition-colors hover:border-white/30 hover:bg-white/[0.1]',
-                FOCUS_RING,
-              )}
-            >
-              <MapPin size={14} aria-hidden="true" />
-              <span>지도에서 보기</span>
-            </motion.button>
-          </div>
-        )}
         <div className="mt-3.5">
           <RecommendToggle variant="inspector" />
         </div>
@@ -383,8 +361,8 @@ function VoiceActorInspector({
 
       <div className="sc-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
         <section aria-label={t.rolesInList}>
-          <h3 className={cx(sectionTitle, 'mb-2.5')}>{t.rolesInList}</h3>
-          <div className="flex flex-col gap-2">
+          <h3 className={cx(sectionTitle, 'mb-1.5')}>{t.rolesInList}</h3>
+          <div className="flex flex-col">
             {watchedRoles.map((g) => {
               const color = g.anime?.color ?? animeColor(animeById, g.animeId);
               const animeTitle = g.anime ? pickTitle(g.anime.title, locale) : `#${g.animeId}`;
@@ -393,12 +371,9 @@ function VoiceActorInspector({
               return (
                 <div
                   key={g.animeId}
-                  className={cx(
-                    'relative flex items-center gap-1.5 overflow-hidden rounded-xl border border-white/8 bg-white/[0.03] p-1.5 pl-3 transition-colors hover:border-white/20',
-                    isPhone && 'min-h-[60px]',
-                  )}
+                  style={{ '--row-color': color } as React.CSSProperties}
+                  className={cx('sc-row flex items-center gap-1.5 rounded-md py-1.5 pl-3', isPhone && 'min-h-[60px]')}
                 >
-                  <span className="absolute top-2 bottom-2 left-1.5 w-[2px] rounded-full" style={{ background: color }} aria-hidden="true" />
                   <button
                     type="button"
                     disabled={!inGraph}
@@ -409,7 +384,7 @@ function VoiceActorInspector({
                       FOCUS_RING,
                     )}
                   >
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/12">
+                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/12">
                       {lead && <Avatar loading="lazy" src={lead.image} name={lead.name.full} color={color} alt={pickName(lead.name, locale)} />}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -447,10 +422,10 @@ function VoiceActorInspector({
           </div>
 
           {loading ? (
-            <div className={cx('grid gap-2', isPhone ? 'grid-cols-1' : 'grid-cols-2')} aria-hidden="true">
+            <div className="flex flex-col" aria-hidden="true">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-2 rounded-xl border border-white/6 p-2">
-                  <div className="sc-skeleton h-11 w-8 shrink-0 rounded-md" />
+                <div key={i} className="sc-row flex items-center gap-2.5 py-2 pl-3">
+                  <div className="sc-skeleton h-12 w-9 shrink-0 rounded-md" />
                   <div className="flex flex-1 flex-col gap-1.5">
                     <div className="sc-skeleton h-2.5 w-4/5 rounded" />
                     <div className="sc-skeleton h-2 w-3/5 rounded" />
@@ -479,8 +454,8 @@ function VoiceActorInspector({
             </div>
           ) : broader.length === 0 ? (
             <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[11.5px] text-zinc-500">{t.filmographyEmpty}</p>
-          ) : isPhone ? (
-            <div className="flex flex-col gap-2">
+          ) : (
+            <div className="flex flex-col">
               {broader.map((g) => {
                 const anime = g.anime!;
                 const title = pickTitle(anime.title, locale);
@@ -493,13 +468,14 @@ function VoiceActorInspector({
                 return (
                   <div
                     key={g.animeId}
-                    className="relative flex min-h-[64px] items-center gap-2 overflow-hidden rounded-xl border border-white/8 bg-white/[0.025] p-1.5 pl-3"
+                    style={{ "--row-color": anime.color } as React.CSSProperties}
+                    className={cx("sc-row flex items-center gap-2 rounded-md py-1.5 pr-1 pl-3", isPhone && "min-h-[64px]")}
+                    {...(isPhone ? {} : hoverIntent(() => prefetchAnime(dataSource, anime.id)))}
                   >
-                    <span className="absolute top-2 bottom-2 left-1.5 w-[2px] rounded-full" style={{ background: anime.color }} aria-hidden="true" />
                     <button
                       type="button"
                       onClick={() => openAnimePreview(anime)}
-                      className={cx('flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg py-1 text-left', FOCUS_RING)}
+                      className={cx("flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md py-0.5 text-left", FOCUS_RING)}
                     >
                       <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-md border border-white/12">
                         <Avatar loading="lazy" src={anime.coverImage} name={anime.title.romaji} color={anime.color} alt={title} />
@@ -520,64 +496,12 @@ function VoiceActorInspector({
                       aria-label={`${liveUpdate ? t.recAddToGraph : t.addToWatched}: ${title}`}
                       title={liveUpdate ? t.recAddToGraph : t.addToWatched}
                       className={cx(
-                        'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-zinc-100 text-zinc-950 transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-70',
+                        "flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-zinc-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white disabled:cursor-wait disabled:opacity-70",
+                        isPhone ? "h-11 w-11" : "h-8 w-8",
                         FOCUS_RING,
                       )}
                     >
-                      {adding ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Plus size={16} strokeWidth={2.4} aria-hidden="true" />}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              {broader.map((g) => {
-                const anime = g.anime!;
-                const title = pickTitle(anime.title, locale);
-                const adding = addingIds.has(anime.id);
-                const lead = filmography.find((e) => e.anime.id === g.animeId && e.role === g.role) ?? filmography.find((e) => e.anime.id === g.animeId);
-                const onAdd = () =>
-                  void addAnimeToWatched(dataSource, anime, {
-                    seed: lead && { character: lead.character, role: lead.role, voiceActor },
-                  });
-                return (
-                  <div key={g.animeId} className="relative" {...hoverIntent(() => prefetchAnime(dataSource, anime.id))}>
-                    <button
-                      type="button"
-                      onClick={() => openAnimePreview(anime)}
-                      className={cx(
-                        'relative flex h-full w-full cursor-pointer flex-col gap-1.5 overflow-hidden rounded-xl border border-white/8 bg-white/[0.025] p-2 pl-3 text-left transition-colors hover:border-white/20',
-                        FOCUS_RING,
-                      )}
-                    >
-                      <span className="absolute top-2 bottom-2 left-1.5 w-[2px] rounded-full" style={{ background: anime.color }} aria-hidden="true" />
-                      <div className="flex items-start gap-2">
-                        <div className="relative h-11 w-8 shrink-0 overflow-hidden rounded-md border border-white/12">
-                          <Avatar loading="lazy" src={anime.coverImage} name={anime.title.romaji} color={anime.color} alt={title} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="line-clamp-2 text-[11px] leading-[13px] font-medium text-white">{title}</div>
-                          <div className="mt-0.5 line-clamp-2 text-[10px] leading-[12px] text-zinc-500">{joinNames(g.characters, locale)}</div>
-                        </div>
-                      </div>
-                      <div className="mt-auto flex items-center justify-between pr-6 text-[10px] text-zinc-500">
-                        <span className="font-mono">{anime.seasonYear ?? ''}</span>
-                        <span>{roleLabel(t, g.role)}</span>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onAdd}
-                      disabled={adding}
-                      aria-label={`${liveUpdate ? t.recAddToGraph : t.addToWatched}: ${title}`}
-                      title={liveUpdate ? t.recAddToGraph : t.addToWatched}
-                      className={cx(
-                        'absolute right-1.5 bottom-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-zinc-100 text-zinc-950 transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-70',
-                        FOCUS_RING,
-                      )}
-                    >
-                      {adding ? <Loader2 size={11} className="animate-spin" aria-hidden="true" /> : <Plus size={12} strokeWidth={2.6} aria-hidden="true" />}
+                      {adding ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Plus size={isPhone ? 16 : 14} strokeWidth={2.4} aria-hidden="true" />}
                     </button>
                   </div>
                 );
@@ -603,7 +527,6 @@ interface AnimeInspectorProps {
   onClose?: () => void;
   onSelectVA: (vaNodeId: string) => void;
   onFocusCluster: () => void;
-  onFocusOnMap?: () => void;
   extraHeaderAction?: ReactNode;
 }
 
@@ -616,7 +539,6 @@ function AnimeInspector({
   onClose,
   onSelectVA,
   onFocusCluster,
-  onFocusOnMap,
   extraHeaderAction,
 }: AnimeInspectorProps) {
   const t = useT();
@@ -645,22 +567,20 @@ function AnimeInspector({
   const actions = (
     <div className="flex shrink-0 items-center gap-1.5">
       {extraHeaderAction}
-      {!onFocusOnMap && (
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.97 }}
-          onClick={onFocusCluster}
-          aria-label={t.focusCluster}
-          title={t.focusCluster}
-          className={cx(
-            'flex cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition-colors hover:border-white/25 hover:text-white',
-            isPhone ? 'h-11 w-11' : 'h-7 w-7',
-            FOCUS_RING,
-          )}
-        >
-          <ArrowUpRight size={isPhone ? 16 : 14} aria-hidden="true" />
-        </motion.button>
-      )}
+      <motion.button
+        type="button"
+        whileTap={{ scale: 0.97 }}
+        onClick={onFocusCluster}
+        aria-label={t.focusCluster}
+        title={t.focusCluster}
+        className={cx(
+          'flex cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition-colors hover:border-white/25 hover:text-white',
+          isPhone ? 'h-11 w-11' : 'h-8 w-8',
+          FOCUS_RING,
+        )}
+      >
+        <ArrowUpRight size={isPhone ? 16 : 14} aria-hidden="true" />
+      </motion.button>
       {onClose && <CloseButton onClose={onClose} isPhone={isPhone} />}
     </div>
   );
@@ -670,7 +590,7 @@ function AnimeInspector({
       <header className="shrink-0 border-b border-white/8 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-3.5">
-            <div className="relative h-24 w-[68px] shrink-0 overflow-hidden rounded-xl border border-white/15">
+            <div className="relative h-24 w-[68px] shrink-0 overflow-hidden rounded-lg border border-white/15">
               <Avatar loading="lazy" src={anime.coverImage} name={anime.title.romaji} color={anime.color} alt={title} />
               <span className="absolute inset-y-0 right-0 w-[2px]" style={{ background: anime.color }} aria-hidden="true" />
             </div>
@@ -692,26 +612,13 @@ function AnimeInspector({
           </div>
           {!isPhone && actions}
         </div>
-        {onFocusOnMap && (
-          <div className="mt-3">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.98 }}
-              onClick={onFocusOnMap}
-              className={cx(
-                'flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-[13px] font-medium whitespace-nowrap break-keep text-white transition-colors hover:border-white/30 hover:bg-white/[0.1]',
-                FOCUS_RING,
-              )}
-            >
-              <MapPin size={14} aria-hidden="true" />
-              <span>지도에서 보기</span>
-            </motion.button>
-          </div>
-        )}
       </header>
 
-      <div className={cx('flex flex-col gap-2 p-4', !isPhone && 'sc-scroll min-h-0 flex-1 overflow-y-auto')}>
-        <h3 className={cx(sectionTitle, 'mb-1')}>{t.castInGraph}</h3>
+      <div className={cx('flex flex-col p-4', !isPhone && 'sc-scroll min-h-0 flex-1 overflow-y-auto')}>
+        <h3 className={cx(sectionTitle, 'mb-1.5 flex items-baseline justify-between')}>
+          {t.castInGraph}
+          <span className="font-mono text-[10.5px] font-normal text-zinc-500">{castVAs.length}</span>
+        </h3>
         {castVAs.map((va) => {
           const isBridge = va.degree >= 2;
           const vaName = pickName(va.voiceActor.name, locale);
@@ -723,48 +630,44 @@ function AnimeInspector({
             <motion.button
               key={va.id}
               type="button"
-              whileTap={{ scale: 0.985 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => onSelectVA(va.id)}
               className={cx(
-                'flex w-full cursor-pointer flex-col gap-2 rounded-xl border bg-white/[0.03] p-2.5 text-left transition-colors hover:border-white/25 hover:bg-white/[0.06]',
+                'sc-row flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-1.5 py-2.5 text-left',
                 isPhone && 'min-h-[60px]',
                 FOCUS_RING,
-                isBridge ? 'border-white/20' : 'border-white/8',
               )}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex w-full items-center gap-2.5">
                 <div className="relative flex shrink-0 items-center">
-                  <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-white/15">
+                  <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-white/15">
                     {lead && <Avatar loading="lazy" src={lead.character.image} name={lead.character.name.full} color={anime.color} alt={pickName(lead.character.name, locale)} />}
                   </div>
-                  <div className="relative -ml-2.5 h-10 w-10 overflow-hidden rounded-full border-2 border-[#10121b] bg-[#090a0f]">
+                  {/* Bridge actors keep the map's cyan bridge outline here too. */}
+                  <div className={cx('relative -ml-2.5 h-10 w-10 overflow-hidden rounded-full border-2 bg-[#090a0f]', isBridge ? 'border-[#7cf3ff]/75' : 'border-panel')}>
                     <Avatar loading="lazy" src={va.voiceActor.image} name={va.voiceActor.name.full} color={anime.color} alt={vaName} />
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="truncate text-[12.5px] font-medium text-white">{vaName}</span>
+                    <span className="truncate text-[13px] font-semibold text-white">{vaName}</span>
                     <span className="flex shrink-0 items-center gap-1">
                       {here.every((r) => r.sub) && lead?.sub && <SubBadge sub={lead.sub} />}
                       <span className={cx('sc-role', `sc-role--${role.toLowerCase()}`)}>{roleLabel(t, role)}</span>
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] text-zinc-500">{lead ? joinNames(here.map((r) => r.character), locale) : ''}</div>
+                  <div className="mt-0.5 truncate text-[11.5px] text-zinc-400">{lead ? joinNames(here.map((r) => r.character), locale) : ''}</div>
                 </div>
               </div>
 
               {isBridge && others.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1 border-t border-white/8 pt-1.5">
-                  <span className="mr-0.5 text-[10px] font-medium text-zinc-500">{t.connectsTo}</span>
+                <div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 pl-20">
+                  <span className="text-[10.5px] font-medium text-zinc-500">{t.connectsTo}</span>
                   {others.map((id) => {
                     const other = animeById?.get(id);
                     return (
-                      <span
-                        key={id}
-                        className="inline-flex max-w-[150px] items-center gap-1.5 truncate rounded-md bg-white/[0.05] py-0.5 pr-1.5 pl-1.5 text-[10.5px] text-zinc-300"
-                        style={{ borderLeft: `2px solid ${other?.color ?? '#8b9cff'}` }}
-                      >
-                        <span className="truncate">{other ? pickTitle(other.title, locale) : `#${id}`}</span>
+                      <span key={id} className="sc-ref" style={{ '--ref-color': other?.color ?? '#8b9cff' } as React.CSSProperties}>
+                        <span className="max-w-[160px] truncate">{other ? pickTitle(other.title, locale) : `#${id}`}</span>
                       </span>
                     );
                   })}

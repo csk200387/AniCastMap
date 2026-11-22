@@ -31,7 +31,7 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
 
   return (
     <div
-      className="sc-glass pointer-events-auto flex items-center gap-1.5 rounded-2xl p-1.5"
+      className="flex items-center justify-center gap-1.5 p-1.5"
       role="toolbar"
       aria-label={`${t.modeGroup} / ${t.localeGroup}`}
     >
@@ -48,9 +48,9 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
               onClick={() => setViewMode(mode)}
               aria-pressed={active}
               className={cx(
-                'relative flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50',
-                active ? 'text-white' : 'text-white/55 hover:text-white/85',
+                'relative flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+                active ? 'text-white' : 'text-zinc-400 hover:text-white',
               )}
             >
               {active && (
@@ -58,18 +58,18 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
                   layoutId="sc-mode-pill"
                   transition={PILL_SPRING}
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-xl border border-white/15 bg-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_14px_rgba(0,0,0,0.35)]"
+                  className="absolute inset-0 rounded-lg bg-white/[0.1]"
                 />
               )}
 
               <Icon
                 size={14}
                 strokeWidth={2.2}
-                className={cx('relative z-10 shrink-0', active ? 'text-white' : 'text-white/45')}
+                className={cx('relative z-10 shrink-0', active ? 'text-white' : 'text-zinc-500')}
                 aria-hidden="true"
               />
 
-              <span className="relative z-10 text-[12px] font-medium tracking-[-0.01em]">{t[key]}</span>
+              <span className="relative z-10 text-[12.5px] font-semibold tracking-[-0.01em]">{t[key]}</span>
 
               <kbd className="sc-kbd relative z-10 ml-0.5 hidden sm:inline-flex" aria-hidden="true">
                 {hotkey}
@@ -81,7 +81,7 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
 
       <span className="mx-0.5 h-6 w-px shrink-0 bg-white/10" aria-hidden="true" />
 
-      <div className="flex items-center gap-0.5 rounded-xl bg-black/25 p-0.5" role="group" aria-label={t.localeGroup}>
+      <div className="flex items-center gap-0.5 rounded-lg bg-black/30 p-0.5" role="group" aria-label={t.localeGroup}>
         {LOCALES.map((item) => {
           const active = locale === item.id;
           return (
@@ -93,9 +93,9 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
               aria-pressed={active}
               aria-label={item.aria}
               className={cx(
-                'relative cursor-pointer rounded-lg px-2 py-1 font-mono text-[10.5px] font-semibold tracking-[0.04em] transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50',
-                active ? 'text-[#090a0f]' : 'text-white/55 hover:text-white/85',
+                'relative cursor-pointer rounded-md px-2 py-1 font-mono text-[10.5px] font-semibold tracking-[0.04em] transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+                active ? 'text-[#090a0f]' : 'text-zinc-400 hover:text-white',
               )}
             >
               {active && (
@@ -103,7 +103,7 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
                   layoutId="sc-locale-pill"
                   transition={PILL_SPRING}
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-lg bg-white/90 shadow-[0_2px_8px_rgba(255,255,255,0.2)]"
+                  className="absolute inset-0 rounded-md bg-zinc-100"
                 />
               )}
               <span className="relative z-10">{item.label}</span>
@@ -119,7 +119,7 @@ export const ModeSwitcher = memo(function ModeSwitcher() {
             type="button"
             whileTap={{ scale: 0.97 }}
             onClick={() => useGraphStore.getState().setShareOpen(true)}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-zinc-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <Share2 size={14} strokeWidth={2.2} aria-hidden="true" />
             {t.share}

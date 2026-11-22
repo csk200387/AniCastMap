@@ -94,7 +94,7 @@ export function FloatShell({
       {/* Top Floating Search Pill */}
       <div
         className="pointer-events-none fixed inset-x-3 z-30 flex justify-center"
-        style={{ top: 10 + sharedTop }}
+        style={{ top: `calc(env(safe-area-inset-top, 0px) + ${10 + sharedTop}px)` }}
       >
         <motion.button
           type="button"
@@ -104,14 +104,13 @@ export function FloatShell({
             setListOpen(true);
           }}
           className={cx(
-            'sc-glass pointer-events-auto flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-medium whitespace-nowrap break-keep text-white transition-colors hover:border-white/25',
+            'sc-surface pointer-events-auto flex min-h-12 w-full max-w-[480px] cursor-pointer items-center gap-2.5 rounded-xl pr-2.5 pl-3.5 text-left whitespace-nowrap text-white transition-colors hover:border-white/25',
             MOBILE_FOCUS_RING,
           )}
         >
-          <Search size={14} className="shrink-0 text-zinc-400" aria-hidden="true" />
-          <span>{t.searchModeAnime}</span>
-          <span className="text-zinc-500" aria-hidden="true">·</span>
-          <span className="font-mono text-[12px] text-zinc-300">{t.titleCount(watchedCount)}</span>
+          <Search size={16} className="shrink-0 text-zinc-400" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-zinc-100">{t.searchModeAnime}</span>
+          <span className="shrink-0 rounded-md bg-white/[0.07] px-2 py-1 font-mono text-[12px] text-zinc-200">{t.titleCount(watchedCount)}</span>
           {!liveUpdate && hasPendingChanges && (
             <span className="h-2 w-2 shrink-0 rounded-full bg-amber-300" aria-label={t.pendingGraphChanges} />
           )}
@@ -136,7 +135,7 @@ export function FloatShell({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="sc-glass pointer-events-auto fixed inset-x-3 z-30 rounded-2xl p-3.5"
+            className="sc-surface pointer-events-auto fixed inset-x-3 z-30 mx-auto max-w-[480px] rounded-xl p-3"
             style={{ bottom: 'calc(92px + env(safe-area-inset-bottom, 0px))' }}
           >
             {dockPopover === 'mode' ? (
@@ -176,7 +175,7 @@ export function FloatShell({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 18, scale: 0.97 }}
               transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-              className="sc-glass pointer-events-auto flex w-full flex-col gap-2.5 rounded-2xl p-3"
+              className="sc-surface pointer-events-auto flex w-full max-w-[480px] flex-col gap-2.5 rounded-xl p-3"
             >
               {selectedNode.kind === 'VOICE_ACTOR' ? (
                 <>
@@ -293,18 +292,17 @@ export function FloatShell({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
               transition={{ duration: 0.16 }}
-              className="pointer-events-auto flex items-start justify-center gap-3"
+              className="sc-surface pointer-events-auto grid w-full max-w-[480px] auto-cols-fr grid-flow-col gap-0.5 rounded-xl p-1"
               role="toolbar"
-              aria-label={t.modeGroup}
             >
-              <RoundDockButton
+              <DockButton
                 label={t.modeGroup}
                 active={dockPopover === 'mode'}
                 onClick={() => setDockPopover((p) => (p === 'mode' ? null : 'mode'))}
                 icon={<ModeIcon size={18} strokeWidth={2.1} aria-hidden="true" />}
               />
-              <RoundDockButton
-                label={t.filterGroup}
+              <DockButton
+                label={t.filterShort}
                 active={dockPopover === 'filters'}
                 badge={activeFilters > 0 ? activeFilters : undefined}
                 onClick={() => setDockPopover((p) => (p === 'filters' ? null : 'filters'))}
@@ -312,7 +310,7 @@ export function FloatShell({
               />
               {hasGraph && (
                 <>
-                  <RoundDockButton
+                  <DockButton
                     label={t.replay}
                     onClick={() => {
                       setDockPopover(null);
@@ -327,7 +325,7 @@ export function FloatShell({
                       />
                     }
                   />
-                  <RoundDockButton
+                  <DockButton
                     label={t.fit}
                     onClick={() => {
                       setDockPopover(null);
@@ -337,7 +335,7 @@ export function FloatShell({
                   />
                 </>
               )}
-              <RoundDockButton
+              <DockButton
                 label={t.more}
                 active={dockPopover === 'more'}
                 onClick={() => setDockPopover((p) => (p === 'more' ? null : 'more'))}
@@ -360,8 +358,8 @@ export function FloatShell({
             role="dialog"
             aria-modal="true"
             aria-label={t.watchedList}
-            className="pointer-events-auto fixed inset-0 z-40 flex flex-col bg-[#090a0f]/96 backdrop-blur-xl"
-            style={{ paddingTop: sharedTop, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+            className="pointer-events-auto fixed inset-0 z-40 flex flex-col bg-panel"
+            style={{ paddingTop: `calc(env(safe-area-inset-top, 0px) + ${sharedTop}px)`, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
           >
             <header className="flex shrink-0 items-center justify-between border-b border-white/8 px-4 py-3">
               <div className="min-w-0">
@@ -406,8 +404,8 @@ export function FloatShell({
             role="dialog"
             aria-modal="true"
             aria-label={selectedNode.kind === 'VOICE_ACTOR' ? t.seiyuu : t.castInGraph}
-            className="pointer-events-auto fixed inset-0 z-40 flex flex-col bg-[#090a0f]/96 backdrop-blur-xl"
-            style={{ paddingTop: sharedTop, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+            className="pointer-events-auto fixed inset-0 z-40 flex flex-col bg-panel"
+            style={{ paddingTop: `calc(env(safe-area-inset-top, 0px) + ${sharedTop}px)`, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
           >
             <InspectorPanel
               node={selectedNode}
@@ -449,45 +447,42 @@ export function FloatShell({
   );
 }
 
-function RoundDockButton({
+/** One cell of the bottom control bar: icon over a visible label (the label is the accessible name). */
+function DockButton({
   label,
   icon,
   onClick,
-  active = false,
+  active,
   badge,
 }: {
   label: string;
   icon: React.ReactNode;
   onClick: () => void;
+  /** Set for buttons that open a panel: exposes aria-expanded. */
   active?: boolean;
   badge?: number;
 }) {
   return (
     <motion.button
       type="button"
-      whileTap={{ scale: 0.94 }}
+      whileTap={{ scale: 0.96 }}
       onClick={onClick}
-      aria-label={label}
+      aria-expanded={active}
       className={cx(
-        'group flex min-h-[58px] min-w-[54px] cursor-pointer flex-col items-center justify-start gap-1 rounded-xl px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50',
+        'flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1.5 transition-colors',
+        MOBILE_FOCUS_RING,
+        active ? 'bg-white/[0.1] text-white' : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white',
       )}
     >
-      <span
-        className={cx(
-          'sc-glass relative flex h-12 w-12 items-center justify-center rounded-full transition-colors',
-          active ? 'border-white/35 bg-white/15 text-white' : 'text-zinc-200 group-hover:border-white/25 group-hover:text-white',
-        )}
-      >
+      <span className="relative">
         {icon}
         {badge !== undefined && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-100 px-1 font-mono text-[10px] font-bold text-zinc-950">
+          <span className="absolute -top-1.5 -right-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-100 px-1 font-mono text-[9.5px] font-bold text-zinc-950">
             {badge}
           </span>
         )}
       </span>
-      <span className="text-[10.5px] font-medium whitespace-nowrap break-keep text-zinc-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-        {label}
-      </span>
+      <span className="max-w-full text-center text-[10.5px] leading-[13px] font-medium">{label}</span>
     </motion.button>
   );
 }

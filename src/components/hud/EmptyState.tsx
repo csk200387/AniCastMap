@@ -2,9 +2,16 @@ import { motion } from 'framer-motion';
 import { PanelLeftOpen } from 'lucide-react';
 import { useGraphStore } from '../../store/useGraphStore';
 import { useT } from '../../i18n/ui';
+import { cx } from '../nodes/nodeTheme';
 
 export const OPEN_WATCHED_LIST_EVENT = 'anicast:open-watched-list';
 
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090a0f]';
+
+/**
+ * First visit: an intro set straight on the empty map, next to where the list opens (left on desktop, above the
+ * controls on phones) — no centred modal card.
+ */
 export function EmptyState() {
   const t = useT();
   const isPhone = useGraphStore((s) => s.isPhone);
@@ -17,7 +24,7 @@ export function EmptyState() {
   if (restoring) {
     return (
       <div className={`pointer-events-none fixed inset-0 ${isPhone ? 'z-10' : 'z-20'} flex items-center justify-center p-4`}>
-        <p role="status" className="sc-glass rounded-xl px-4 py-2.5 text-[13px] text-zinc-300">
+        <p role="status" className="sc-surface rounded-lg px-4 py-2.5 text-[13px] text-zinc-300">
           {t.restoring}
         </p>
       </div>
@@ -32,31 +39,51 @@ export function EmptyState() {
   };
 
   return (
-    <div className={`pointer-events-none fixed inset-0 ${isPhone ? 'z-10' : 'z-20'} flex items-center justify-center p-4`}>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
+    <div
+      className={cx(
+        'pointer-events-none fixed z-10 flex',
+        isPhone ? 'inset-x-0 px-5' : 'inset-y-0 left-0 items-center pl-[max(96px,7vw)]',
+      )}
+      style={isPhone ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 104px)' } : undefined}
+    >
+      <motion.section
+        aria-labelledby="sc-intro-title"
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-        className="sc-glass pointer-events-auto w-full max-w-[400px] rounded-2xl p-6 text-center"
+        transition={{ duration: 0.24, ease: 'easeOut' }}
+        className={cx('pointer-events-auto w-full', !isPhone && 'max-w-[440px]')}
       >
-        <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-white">{t.brand}</h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-zinc-300">{t.emptyBody}</p>
-        <p className="mt-3 text-[12px] leading-relaxed text-zinc-500">{t.emptyStep}</p>
-        <div className="mt-4 flex flex-col items-stretch gap-2">
+        <h1 id="sc-intro-title" className={cx('font-semibold tracking-[-0.03em] text-white', isPhone ? 'text-[24px] leading-[1.2]' : 'text-[34px] leading-[1.15]')}>
+          {t.brand}
+        </h1>
+        <p className={cx('mt-3 text-zinc-300 text-pretty', isPhone ? 'text-[14.5px] leading-[1.55]' : 'text-[16px] leading-[1.6]')}>{t.emptyBody}</p>
+        <p className="mt-2 text-[13px] leading-normal text-zinc-500 text-pretty">{t.emptyStep}</p>
+        <div className={cx('mt-6 flex gap-2.5', isPhone ? 'flex-col items-stretch' : 'flex-wrap items-center')}>
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
+            whileTap={{ scale: 0.98 }}
             onClick={handleOpen}
-            className={`inline-flex justify-center cursor-pointer items-center gap-2 rounded-xl bg-zinc-100 px-4 text-[12.5px] font-medium whitespace-nowrap break-keep text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
-              isPhone ? 'min-h-[44px] py-2.5' : 'py-2'
-            }`}
+            className={cx(
+              'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-zinc-100 px-5 text-[14px] font-semibold whitespace-nowrap text-zinc-950 transition-colors hover:bg-white',
+              FOCUS_RING,
+            )}
           >
-            <PanelLeftOpen size={14} aria-hidden="true" />
+            <PanelLeftOpen size={16} aria-hidden="true" />
             {shared ? t.openDrawer : t.startMap}
           </motion.button>
-          {!shared && <a href="?demo=1" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/15 text-sm text-zinc-200 hover:bg-white/5">{t.demo}</a>}
+          {!shared && (
+            <a
+              href="?demo=1"
+              className={cx(
+                'inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 px-5 text-[14px] font-medium whitespace-nowrap text-zinc-100 transition-colors hover:border-white/40 hover:bg-white/[0.05]',
+                FOCUS_RING,
+              )}
+            >
+              {t.demo}
+            </a>
+          )}
         </div>
-      </motion.div>
+      </motion.section>
     </div>
   );
 }

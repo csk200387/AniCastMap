@@ -9,8 +9,6 @@ interface Comet { edge: SimulationEdge; start: number; duration: number; color: 
 interface Bucket { color: string; alpha: number; width: number; edges: SimulationEdge[] }
 export function createEdgeCanvas(canvas: HTMLCanvasElement, graph: GraphData | null) {
   const ctx = canvas.getContext('2d')!;
-  const background = document.createElement('canvas'), bg = background.getContext('2d')!;
-  let pattern: CanvasPattern, vignette: CanvasGradient;
   let width = 1, height = 1, dpr = 1;
   let recommendationEdges: readonly SimulationEdge[] = [];
   const dash = [6, 6], solid: number[] = [];
@@ -40,26 +38,6 @@ export function createEdgeCanvas(canvas: HTMLCanvasElement, graph: GraphData | n
   function resize(w: number, h: number) {
     width = w; height = h; dpr = Math.max(1, window.devicePixelRatio || 1);
     canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
-    const tileSize = 512;
-    background.width = background.height = Math.ceil(tileSize * dpr);
-    bg.setTransform(background.width / tileSize, 0, 0, background.height / tileSize, 0, 0);
-    bg.fillStyle = '#090A0F'; bg.fillRect(0, 0, tileSize, tileSize);
-    bg.fillStyle = 'rgba(150,165,210,0.08)';
-    for (let y = 16; y < tileSize; y += 32) for (let x = 16; x < tileSize; x += 32) bg.fillRect(x, y, 1, 1);
-    let seed = 1937;
-    const random = () => { seed = Math.imul(seed, 1664525) + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
-    for (let i = 0; i < 32; i++) {
-      const x = random() * tileSize, y = random() * tileSize, r = 0.4 + random() * 0.8;
-      bg.fillStyle = `rgba(210,220,255,${0.12 + random() * 0.4})`;
-      // Duplicate boundary-crossing stars so opposite tile edges join seamlessly.
-      for (const dx of [-tileSize, 0, tileSize]) for (const dy of [-tileSize, 0, tileSize]) {
-        bg.beginPath(); bg.arc(x + dx, y + dy, r, 0, Math.PI * 2); bg.fill();
-      }
-    }
-    pattern = ctx.createPattern(background, 'repeat')!;
-    pattern.setTransform(new DOMMatrix().scale(tileSize / background.width));
-    vignette = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(1, Math.hypot(w, h) / 2));
-    vignette.addColorStop(0, 'rgba(9,10,15,0)'); vignette.addColorStop(1, 'rgba(9,10,15,0.72)');
   }
   function progress(e: SimulationEdge, now: number) { const entry = drawIns.get(e.id); if (!entry) return 1; const p = Math.min(1, (now - entry.start) / entry.duration); if (p === 1) drawIns.delete(e.id); return p; }
   return { resize,
@@ -85,11 +63,8 @@ export function createEdgeCanvas(canvas: HTMLCanvasElement, graph: GraphData | n
     },
     draw(now: number, camera: CameraTransform, visible: readonly SimulationEdge[], state: GraphStore) {
       const { x, y, k } = camera;
+      // Flat ink ground: the edges and portraits are the only texture on the map.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#090A0F'; ctx.fillRect(0, 0, width, height);
-      const offsetX = ((x * 0.15) % 512 + 512) % 512, offsetY = ((y * 0.15) % 512 + 512) % 512;
-      ctx.translate(offsetX, offsetY); ctx.fillStyle = pattern;
-      ctx.fillRect(-offsetX, -offsetY, width, height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height);
       ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * x, dpr * y);
       const spotlight = selectSpotlightSource(state);
       if (bucketVisible !== visible || bucketSpotlight !== spotlight) {

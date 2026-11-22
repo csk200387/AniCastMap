@@ -21,7 +21,7 @@ export const FilterToggles = memo(function FilterToggles() {
   ];
 
   return (
-    <div className="sc-glass pointer-events-auto flex items-center gap-1 rounded-xl p-1" role="group" aria-label={t.filterGroup}>
+    <div className="flex items-center justify-center gap-1 p-1" role="group" aria-label={t.filterGroup}>
       {items.map((item) => (
         <button
           key={item.key}
@@ -30,7 +30,7 @@ export const FilterToggles = memo(function FilterToggles() {
           aria-checked={item.on}
           title={item.tip}
           onClick={item.flip}
-          className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+          className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white aria-checked:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <Switch on={item.on} />
           <span>{item.label}</span>

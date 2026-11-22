@@ -51,8 +51,17 @@ function usePhoneLayout(): void {
   }, []);
 }
 
+/** Keeps <html lang> on the display locale: screen-reader pronunciation and Korean word-keeping line breaks. */
+function useDocumentLang(): void {
+  const locale = useGraphStore((s) => s.locale);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+}
+
 export default function App() {
   usePhoneLayout();
+  useDocumentLang();
   const phone = useGraphStore((s) => s.isPhone);
   const hasGraph = useGraphStore((s) => s.graph !== null);
   const pickerUsed = useOpenedOnce(useGraphStore((s) => s.seiyuuPicker !== null));

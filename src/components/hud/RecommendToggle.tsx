@@ -27,7 +27,7 @@ export const RecommendToggle = memo(function RecommendToggle({ variant }: { vari
         role="switch"
         aria-checked={enabled}
         onClick={() => setEnabled(!enabled)}
-        className="sc-glass pointer-events-auto flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 text-[12px] font-medium text-zinc-200 transition-colors hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+        className="sc-surface pointer-events-auto flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 text-[12px] font-medium text-zinc-200 transition-colors hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
       >
         {sw}
         <span>{t.recToggle}</span>

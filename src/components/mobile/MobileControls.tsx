@@ -98,7 +98,7 @@ export function MobileModePills({ layoutId = 'sc-mobile-mode-pill' }: { layoutId
             aria-pressed={active}
             aria-label={t[key]}
             className={cx(
-              'relative flex min-h-[44px] min-w-[44px] w-full cursor-pointer items-center justify-start gap-1.5 rounded-xl px-3 text-[12px] font-medium whitespace-nowrap break-keep transition-colors',
+              'relative flex min-h-[44px] min-w-[44px] w-full cursor-pointer items-center justify-start gap-2 rounded-lg px-3 text-[12px] font-medium whitespace-nowrap break-keep transition-colors',
               MOBILE_FOCUS_RING,
               active ? 'text-white' : 'text-white/60 hover:text-white/90',
             )}
@@ -108,7 +108,7 @@ export function MobileModePills({ layoutId = 'sc-mobile-mode-pill' }: { layoutId
                 layoutId={layoutId}
                 transition={PILL_SPRING}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-xl border border-white/15 bg-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                className="absolute inset-0 rounded-lg bg-white/[0.1]"
               />
             )}
             <Icon size={14} strokeWidth={2.2} className="relative z-10 shrink-0" aria-hidden="true" />
@@ -126,7 +126,7 @@ function MobileLocalePills({ layoutId = 'sc-mobile-locale-pill' }: { layoutId?: 
   const setLocale = useGraphStore((s) => s.setLocale);
 
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-black/30 p-1" role="group" aria-label={t.localeGroup}>
+    <div className="flex items-center gap-1 rounded-lg bg-black/30 p-1" role="group" aria-label={t.localeGroup}>
       {LOCALES.map((item) => {
         const active = locale === item.id;
         return (
@@ -148,7 +148,7 @@ function MobileLocalePills({ layoutId = 'sc-mobile-locale-pill' }: { layoutId?: 
                 layoutId={layoutId}
                 transition={PILL_SPRING}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-lg bg-white/90 shadow-[0_2px_8px_rgba(255,255,255,0.2)]"
+                className="absolute inset-0 rounded-md bg-zinc-100"
               />
             )}
             <span className="relative z-10">{item.label}</span>
@@ -199,7 +199,7 @@ export function MobileFilterPanel({ onClose }: { onClose?: () => void }) {
   ];
 
   return (
-    <div className="flex flex-col gap-2" role="group" aria-label={t.filterGroup}>
+    <div className="flex flex-col gap-1" role="group" aria-label={t.filterGroup}>
       <div className="flex items-center justify-between px-1">
         <span className="text-[12px] font-semibold text-zinc-300">{t.filterGroup}</span>
         {onClose && (
@@ -221,7 +221,7 @@ export function MobileFilterPanel({ onClose }: { onClose?: () => void }) {
           aria-checked={item.on}
           onClick={item.flip}
           className={cx(
-            'flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] px-3.5 py-2.5 text-left transition-colors hover:border-white/20',
+            'sc-row flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left',
             MOBILE_FOCUS_RING,
           )}
         >
@@ -248,7 +248,7 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between px-1">
-        <span className="text-[12px] font-semibold text-zinc-300">더보기</span>
+        <span className="text-[12px] font-semibold text-zinc-300">{t.more}</span>
         <button
           type="button"
           onClick={onClose}
@@ -269,8 +269,8 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
 
       {hasGraph && (
         <div className="flex flex-col gap-1.5">
-          <span className="px-1 text-[11px] font-medium text-zinc-400">재생 속도</span>
-          <div className="flex items-center gap-1 rounded-xl bg-black/30 p-1" role="group" aria-label="재생 속도">
+          <span className="px-1 text-[11px] font-medium text-zinc-400">{t.speedGroup}</span>
+          <div className="flex items-center gap-1 rounded-lg bg-black/30 p-1" role="group" aria-label={t.speedGroup}>
             {SPEEDS.map((item) => {
               const active = genesisSpeed === item.value;
               return (
@@ -300,7 +300,7 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
           aria-checked={!physicsPaused}
           onClick={togglePhysics}
           className={cx(
-            'flex min-h-[48px] w-full cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-[13px] font-medium whitespace-nowrap break-keep text-white hover:border-white/25',
+            'flex min-h-[48px] w-full cursor-pointer items-center justify-between rounded-lg px-2 text-[13px] font-medium whitespace-nowrap break-keep text-white hover:bg-white/[0.06]',
             MOBILE_FOCUS_RING,
           )}
         >
@@ -323,7 +323,7 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
             setShareOpen(true);
           }}
           className={cx(
-            'flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-[13px] font-medium whitespace-nowrap break-keep text-white hover:border-white/25',
+            'flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap break-keep text-white hover:bg-white/[0.06]',
             MOBILE_FOCUS_RING,
           )}
         >
@@ -339,7 +339,7 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
           openDisclaimerModal();
         }}
         className={cx(
-          'flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-[13px] font-medium whitespace-nowrap break-keep text-zinc-200 hover:border-white/25',
+          'flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap break-keep text-zinc-200 hover:bg-white/[0.06]',
           MOBILE_FOCUS_RING,
         )}
       >

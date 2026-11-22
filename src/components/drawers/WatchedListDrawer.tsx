@@ -1,7 +1,7 @@
 import { anilistDataSource, instantAnimeSearch, localSeiyuuSearch } from '../../services/anilistClient';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Crown, Link2, Loader2, Plus, RotateCcw, Search, Share2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Crown, Link2, Loader2, PanelLeftOpen, Plus, RotateCcw, Search, Share2, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   animeNodeId,
@@ -604,7 +604,7 @@ export function WatchedListPanel({
                   {t.emptyWatched}
                 </div>
               ) : (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col">
                   <AnimatePresence initial={false}>
                     {watchedAnime.map((anime) => {
                       const isAnchor = anchorAnimeId === anime.id;
@@ -618,13 +618,13 @@ export function WatchedListPanel({
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, x: -16, scale: 0.96 }}
                           transition={{ duration: 0.2, ease: 'easeOut' }}
+                          style={{ '--row-color': anime.color } as React.CSSProperties}
                           className={cx(
-                            'group relative flex items-center overflow-hidden rounded-xl border bg-white/[0.03] pl-3',
-                            isPhone ? 'min-h-[56px] gap-1.5 p-1.5' : 'gap-2 p-1.5',
-                            isAnchor ? 'border-amber-200/35' : 'border-white/8',
+                            'sc-row group flex items-center overflow-hidden rounded-md py-1.5 pl-3',
+                            isPhone ? 'min-h-[56px] gap-1.5 pr-0.5' : 'gap-2 pr-1',
+                            isAnchor && 'bg-amber-200/[0.05]',
                           )}
                         >
-                          <span className="absolute top-2 bottom-2 left-1.5 w-[2px] rounded-full" style={{ background: anime.color }} aria-hidden="true" />
 
                           <button
                             type="button"
@@ -797,7 +797,7 @@ export function WatchedListDrawer({ dataSource, onGenerate }: WatchedListDrawerP
             exit={{ x: -380, opacity: 0 }}
             transition={DRAWER_SPRING}
             aria-label={t.watchedList}
-            className="sc-glass pointer-events-auto absolute top-3 bottom-3 left-3 flex w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl"
+            className="sc-panel pointer-events-auto absolute inset-y-0 left-0 flex w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden border-r border-line"
           >
             <WatchedListPanel
               dataSource={dataSource}
@@ -815,15 +815,16 @@ export function WatchedListDrawer({ dataSource, onGenerate }: WatchedListDrawerP
             transition={DRAWER_SPRING}
             whileTap={{ scale: 0.97 }}
             onClick={() => setLeftDrawerOpen(true)}
-            aria-label={t.expandDrawer}
+            aria-label={`${t.watchedList} ${watchedAnime.length} · ${t.expandDrawer}`}
             title={t.expandDrawer}
             className={cx(
-              'sc-glass pointer-events-auto absolute top-3 left-3 flex cursor-pointer flex-col items-center gap-2 rounded-2xl px-2.5 py-3 text-zinc-300 transition-colors hover:border-white/20 hover:text-white',
+              'sc-surface pointer-events-auto absolute top-3 left-3 flex h-10 cursor-pointer items-center gap-2 rounded-lg pr-3 pl-2.5 text-[12.5px] font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:text-white',
               FOCUS_RING,
             )}
           >
-            <ChevronRight size={15} aria-hidden="true" />
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-white">{watchedAnime.length}</span>
+            <PanelLeftOpen size={15} className="text-zinc-400" aria-hidden="true" />
+            <span>{t.watchedList}</span>
+            <span className="font-mono text-[11px] font-medium tabular-nums text-zinc-400">{watchedAnime.length}</span>
             {anchorAnimeId !== null && <Crown size={12} className="fill-amber-200/90 text-amber-200" aria-hidden="true" />}
             {!liveUpdate && hasPendingChanges && (
               <span className="h-2 w-2 rounded-full bg-amber-300" aria-label={t.pendingGraphChanges} />

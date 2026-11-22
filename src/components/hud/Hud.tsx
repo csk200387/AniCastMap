@@ -8,8 +8,8 @@ import { SHARED_BANNER_OFFSET } from './SharedBanner';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
 /**
- * Floating Observatory HUD (z-20): top-centre mode/locale switcher, a recommendation toggle that
- * appears while a voice actor is selected, bottom-centre playback bar, and global keyboard shortcuts.
+ * Map HUD (z-20): one top toolbar (view mode · language · share, graph filters beneath), a recommendation
+ * toggle under it while a voice actor is selected, the bottom replay bar, and global keyboard shortcuts.
  */
 export function Hud() {
   useKeyboardShortcuts();
@@ -18,26 +18,28 @@ export function Hud() {
   const top = useGraphStore((s) => (s.isSharedView ? SHARED_BANNER_OFFSET : 0));
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-between p-3" style={{ paddingTop: 12 + top, paddingBottom: 28 }}>
-      <ModeSwitcher />
-      <div className="absolute left-1/2 -translate-x-1/2" style={{ top: 68 + top }}>
-        <FilterToggles />
+    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-between p-3" style={{ paddingTop: 12 + top, paddingBottom: 20 }}>
+      <div className="flex flex-col items-center gap-2">
+        <div className="sc-surface pointer-events-auto flex flex-col items-stretch rounded-xl">
+          <ModeSwitcher />
+          <div className="border-t border-line">
+            <FilterToggles />
+          </div>
+        </div>
+        <AnimatePresence>
+          {vaSelected && (
+            <motion.div
+              key="rec-toggle"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+            >
+              <RecommendToggle variant="hud" />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-      <AnimatePresence>
-        {vaSelected && (
-          <motion.div
-            key="rec-toggle"
-            className="absolute left-1/2"
-            style={{ top: 110 + top }}
-            initial={{ opacity: 0, y: -6, x: '-50%' }}
-            animate={{ opacity: 1, y: 0, x: '-50%' }}
-            exit={{ opacity: 0, y: -6, x: '-50%' }}
-            transition={{ duration: 0.18 }}
-          >
-            <RecommendToggle variant="hud" />
-          </motion.div>
-        )}
-      </AnimatePresence>
       <PlaybackBar />
     </div>
   );

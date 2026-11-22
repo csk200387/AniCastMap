@@ -88,7 +88,7 @@ function ShareDialog() {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        className="sc-glass flex max-h-[92vh] w-full max-w-[860px] flex-col overflow-hidden rounded-2xl outline-none"
+        className="sc-surface flex max-h-[92vh] w-full max-w-[860px] flex-col overflow-hidden rounded-2xl outline-none"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-white/8 px-4 py-3">
           <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-white">{t.shareTitle}</h2>

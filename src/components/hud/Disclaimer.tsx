@@ -59,7 +59,7 @@ export function Disclaimer() {
               role="dialog"
               aria-modal="true"
               aria-label={t.disclaimerTitle}
-              className="sc-glass w-full max-w-[440px] rounded-2xl p-5 text-[13px] leading-relaxed text-zinc-300"
+              className="sc-surface w-full max-w-[440px] rounded-2xl p-5 text-[13px] leading-relaxed text-zinc-300"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-3 flex items-center justify-between">
