@@ -1,7 +1,7 @@
 import { anilistDataSource, instantAnimeSearch, localSeiyuuSearch } from '../../services/anilistClient';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Crown, Link2, Loader2, PanelLeftOpen, Plus, RotateCcw, Search, Share2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Crown, Link2, ListOrdered, Loader2, PanelLeftOpen, Plus, RotateCcw, Search, Share2, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   animeNodeId,
@@ -496,6 +496,22 @@ export function WatchedListPanel({
               <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <h3 className={cx(sectionTitle, 'whitespace-nowrap')}>{t.watchedList}</h3>
                 <div className={cx('flex flex-wrap items-center justify-end gap-y-1', isPhone ? 'gap-x-2' : 'gap-x-3')}>
+                  {watchedAnime.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => useGraphStore.getState().setTierListOpen(true)}
+                      title={t.tierListTip}
+                      data-tier-open=""
+                      className={cx(
+                        'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded text-xs text-zinc-400 transition-colors hover:text-zinc-200',
+                        isPhone && 'min-h-[44px] px-2.5',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <ListOrdered size={11} aria-hidden="true" />
+                      {t.tierList}
+                    </button>
+                  )}
                   {watchedAnime.length > 0 && (
                     <button
                       type="button"

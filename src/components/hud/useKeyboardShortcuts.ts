@@ -24,6 +24,8 @@ export function useKeyboardShortcuts(): void {
       if (isEditableTarget(e.target)) return;
 
       const store = useGraphStore.getState();
+      // The tier-list modal owns the keyboard while open (its letter keys place titles).
+      if (store.tierListOpen) return;
 
       if (e.key === '1' || e.key === '2' || e.key === '3') {
         const mode = VIEW_MODES[Number(e.key) - 1];

@@ -25,6 +25,7 @@ const renderNode = (node: StageNode) => <GraphNodeItem node={node} />;
 // On-demand chunks: loaded the first time they open, then kept mounted so their exit animations still play.
 const SeiyuuPickerModal = lazy(() => import('./components/drawers/SeiyuuPickerModal').then((m) => ({ default: m.SeiyuuPickerModal })));
 const ShareModal = lazy(() => import('./components/drawers/ShareModal').then((m) => ({ default: m.ShareModal })));
+const TierListModal = lazy(() => import('./components/drawers/TierListModal').then((m) => ({ default: m.TierListModal })));
 function useOpenedOnce(open: boolean): boolean {
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
@@ -66,6 +67,7 @@ export default function App() {
   const hasGraph = useGraphStore((s) => s.graph !== null);
   const pickerUsed = useOpenedOnce(useGraphStore((s) => s.seiyuuPicker !== null));
   const shareUsed = useOpenedOnce(useGraphStore((s) => s.shareOpen));
+  const tierUsed = useOpenedOnce(useGraphStore((s) => s.tierListOpen));
   useRecommendationSync(anilistDataSource);
   useGraphPrefetch(anilistDataSource);
   return (
@@ -86,6 +88,7 @@ export default function App() {
         <Suspense fallback={null}>
           {pickerUsed && <SeiyuuPickerModal dataSource={anilistDataSource} />}
           {shareUsed && <ShareModal />}
+          {tierUsed && <TierListModal />}
         </Suspense>
         <SharedBanner />
         <AdditionNotice />

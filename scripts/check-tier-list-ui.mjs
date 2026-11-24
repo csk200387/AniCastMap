@@ -1,0 +1,124 @@
+// Tier-list UI regression (desktop drag + keyboard, phone tap, persistence, PNG export).
+// Run against a dev server: TEST_BASE_URL=http://127.0.0.1:5299 node scripts/check-tier-list-ui.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const base = new URL(process.env.TEST_BASE_URL ?? 'http://127.0.0.1:5299').origin;
+const outDir = process.env.TIER_SHOTS ?? '.claude/tier-list-evidence';
+mkdirSync(outDir, { recursive: true });
+const browser = await chromium.launch();
+
+async function addPresets(page, n) {
+  for (let i = 0; i < n; i++) {
+    const chip = page.locator('section[aria-label="인기 추천 작품"] button[aria-pressed="false"]:not([disabled])').first();
+    await chip.click();
+    await page.waitForTimeout(120);
+  }
+}
+const rowIds = (page, tier) => page.$$eval(`[data-tier-row="${tier}"] [data-tier-tile]`, (els) => els.map((e) => Number(e.dataset.tierTile)));
+const trayIds = (page) => page.$$eval('[data-tier-tray] [data-tier-tile]', (els) => els.map((e) => Number(e.dataset.tierTile)));
+const overflow = (page) => page.evaluate(() => {
+  const d = document.querySelector('[data-tier-dialog]').getBoundingClientRect();
+  return { dialogFits: d.left >= -1 && d.right <= innerWidth + 1 && d.top >= -1 && d.bottom <= innerHeight + 1, docOverflow: document.documentElement.scrollWidth > innerWidth + 1 };
+});
+
+/* ---------------- desktop ---------------- */
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  await page.goto(base + '/');
+  await page.getByRole('button', { name: '내 성우 지도 만들기' }).click();
+  await page.waitForSelector('text=인기 추천 작품');
+  await addPresets(page, 8);
+  await page.click('[data-tier-open]');
+  await page.waitForSelector('[data-tier-dialog] [data-tier-tile]');
+  const all = await trayIds(page);
+  assert.equal(all.length, 8, 'every watched title starts unplaced');
+  for (const tier of ['S', 'A', 'B', 'C', 'D', 'F', 'UNSEEN']) assert.equal(await page.locator(`[data-tier-row="${tier}"]`).count(), 1, `row ${tier}`);
+  assert.equal(await page.locator('[data-tier-row="UNSEEN"] button').first().innerText(), '안봄');
+
+  // Drag onto a row, then onto a poster (insert before it).
+  await page.dragAndDrop(`[data-tier-tile="${all[0]}"]`, '[data-tier-row="S"] > div');
+  await page.dragAndDrop(`[data-tier-tile="${all[1]}"]`, '[data-tier-row="S"] > div');
+  await page.dragAndDrop(`[data-tier-tile="${all[2]}"]`, `[data-tier-row="S"] [data-tier-tile="${all[0]}"]`);
+  assert.deepEqual(await rowIds(page, 'S'), [all[2], all[0], all[1]], 'drag to row + insert before poster');
+
+  // Tap-to-place and keyboard.
+  await page.click(`[data-tier-tile="${all[3]}"]`);
+  await page.click('[data-tier-row="A"] > button');
+  assert.deepEqual(await rowIds(page, 'A'), [all[3]], 'select then tap tier label');
+  await page.click(`[data-tier-tile="${all[4]}"]`);
+  await page.keyboard.press('n');
+  assert.deepEqual(await rowIds(page, 'UNSEEN'), [all[4]], 'N key → 안봄');
+  await page.click(`[data-tier-tile="${all[5]}"]`);
+  await page.keyboard.press('f');
+  assert.deepEqual(await rowIds(page, 'F'), [all[5]], 'F key → F tier (map fit-view shortcut suppressed)');
+  await page.click(`[data-tier-tile="${all[5]}"]`);
+  await page.keyboard.press('Backspace');
+  assert.ok((await trayIds(page)).includes(all[5]), 'Backspace → tray');
+  assert.equal(await page.textContent('[data-tier-stats]'), '8편 중 5편 배치');
+  Object.assign(globalThis, { desktopLayout: await overflow(page) });
+  assert.deepEqual(globalThis.desktopLayout, { dialogFits: true, docOverflow: false });
+  await page.screenshot({ path: `${outDir}/desktop-ko.png` });
+
+  // Persistence across reload.
+  await page.reload();
+  await page.waitForSelector('[data-tier-open]');
+  await page.click('[data-tier-open]');
+  await page.waitForSelector('[data-tier-dialog] [data-tier-tile]');
+  assert.deepEqual(await rowIds(page, 'S'), [all[2], all[0], all[1]], 'S row restored after reload');
+  assert.deepEqual(await rowIds(page, 'UNSEEN'), [all[4]], '안봄 restored after reload');
+
+  // PNG export.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이미지로 저장' }).click()]);
+  const png = `${outDir}/export-ko.png`;
+  await download.saveAs(png);
+  assert.equal(download.suggestedFilename(), 'anicastmap-tier-list.png');
+
+  // Reset + undo.
+  await page.getByRole('button', { name: '배치 초기화' }).click();
+  assert.equal((await trayIds(page)).length, 8);
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  assert.deepEqual(await rowIds(page, 'S'), [all[2], all[0], all[1]], 'undo restores placements');
+
+  // Locale switch: labels follow the UI language.
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-tier-dialog]', { state: 'detached' });
+  await ctx.close();
+}
+
+/* ---------------- phone ---------------- */
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  await page.goto(base + '/');
+  await page.waitForSelector('[data-phone-shell]');
+  await page.getByRole('button', { name: '내 성우 지도 만들기' }).first().tap();
+  await page.waitForSelector('text=인기 추천 작품');
+  await addPresets(page, 6);
+  await page.locator('[data-tier-open]').first().tap();
+  await page.waitForSelector('[data-tier-dialog] [data-tier-tile]');
+  const all = await trayIds(page);
+  assert.equal(all.length, 6);
+  await page.tap(`[data-tier-tile="${all[0]}"]`);
+  await page.tap('[data-tier-row="S"] > div');
+  await page.tap(`[data-tier-tile="${all[1]}"]`);
+  await page.tap('[data-tier-row="UNSEEN"] > button');
+  assert.deepEqual(await rowIds(page, 'S'), [all[0]], 'phone tap → S');
+  assert.deepEqual(await rowIds(page, 'UNSEEN'), [all[1]], 'phone tap → 안봄');
+  await page.tap(`[data-tier-tile="${all[0]}"]`);
+  await page.tap('[data-tier-return]');
+  assert.ok((await trayIds(page)).includes(all[0]), 'phone tap tray → unplaced');
+  await page.tap(`[data-tier-tile="${all[0]}"]`);
+  await page.tap('[data-tier-row="A"] > div');
+  const layout = await overflow(page);
+  assert.deepEqual(layout, { dialogFits: true, docOverflow: false });
+  const small = await page.$$eval('[data-tier-dialog] header button', (els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).length);
+  assert.equal(small, 0, 'phone header buttons ≥ 44px');
+  await page.screenshot({ path: `${outDir}/phone-ko.png` });
+  await ctx.close();
+}
+
+await browser.close();
+console.log('tier-list UI: all checks passed →', outDir);

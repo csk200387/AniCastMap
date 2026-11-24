@@ -101,6 +101,9 @@ export interface GraphStore {
   /** Share & summary-card modal. */
   shareOpen: boolean;
   setShareOpen: (open: boolean) => void;
+  /** Tier-list modal (S…F · 안봄) over the watched list. State lives in lib/tierList. */
+  tierListOpen: boolean;
+  setTierListOpen: (open: boolean) => void;
 
   /* main-role recommendation expansion */
   recommendEnabled: boolean;
@@ -252,6 +255,8 @@ export const useGraphStore = create<GraphStore>()((set, get) => ({
   dismissRestoredNotice: () => set({ restoredFromBackup: null }),
   shareOpen: false,
   setShareOpen: (open) => set({ shareOpen: open }),
+  tierListOpen: false,
+  setTierListOpen: (open) => set({ tierListOpen: open }),
 
   recommendEnabled: false,
   setRecommendEnabled: (enabled) => set({ recommendEnabled: enabled }),
