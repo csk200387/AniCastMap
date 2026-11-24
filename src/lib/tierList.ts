@@ -20,6 +20,8 @@ export type TierRows = Record<TierId, number[]>;
 export const TIER_LIST_KEY = 'anicastmap:tier-list:v1';
 const VERSION = 1;
 const MAX_PER_ROW = 500;
+/** Custom poster title cap (characters). Empty = the localized default title. */
+export const MAX_TIER_TITLE = 60;
 
 /** Label-cell colours (classic tier-maker ramp, toned for a dark UI). Text on them is always dark. */
 export const TIER_COLORS: Record<TierId, string> = {
@@ -32,23 +34,36 @@ export const TIER_COLORS: Record<TierId, string> = {
   UNSEEN: '#a3a8b8',
 };
 
+/**
+ * Image footer + progress line: always English, whatever the UI locale (one recognisable poster format to share).
+ */
+export const TIER_IMAGE_BRAND = 'AniCastMap';
+export const TIER_IMAGE_CTA = 'Made with AniCastMap · anicastmap.vercel.app';
+export const tierStatsText = (placed: number, total: number): string => `${placed} of ${total} ranked`;
+
 export const emptyRows = (): TierRows => ({ S: [], A: [], B: [], C: [], D: [], F: [], UNSEEN: [] });
 
 const isId = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x > 0;
 
+export interface TierState { rows: TierRows; title: string }
+
+/** Single-line, length-capped custom title. */
+export const cleanTierTitle = (x: unknown): string => (typeof x === 'string' ? x.replace(/[\r\n\t]+/g, ' ').slice(0, MAX_TIER_TITLE) : '');
+
 /** Parse a stored envelope; anything unusable degrades to empty rows. An id appears in at most one row. */
-export function parseTierRows(raw: string | null): TierRows {
+export function parseTierState(raw: string | null): TierState {
   const rows = emptyRows();
-  if (!raw || raw.length > 200_000) return rows;
+  const empty = { rows, title: '' };
+  if (!raw || raw.length > 200_000) return empty;
   let json: unknown;
   try {
     json = JSON.parse(raw);
   } catch {
-    return rows;
+    return empty;
   }
-  if (typeof json !== 'object' || json === null) return rows;
-  const env = json as { version?: unknown; rows?: unknown };
-  if (env.version !== VERSION || typeof env.rows !== 'object' || env.rows === null) return rows;
+  if (typeof json !== 'object' || json === null) return empty;
+  const env = json as { version?: unknown; rows?: unknown; title?: unknown };
+  if (env.version !== VERSION || typeof env.rows !== 'object' || env.rows === null) return empty;
   const src = env.rows as Record<string, unknown>;
   const seen = new Set<number>();
   for (const tier of TIER_IDS) {
@@ -61,10 +76,13 @@ export function parseTierRows(raw: string | null): TierRows {
       }
     }
   }
-  return rows;
+  return { rows, title: cleanTierTitle(env.title) };
 }
 
-export const serializeTierRows = (rows: TierRows): string => JSON.stringify({ version: VERSION, rows });
+export const parseTierRows = (raw: string | null): TierRows => parseTierState(raw).rows;
+
+export const serializeTierRows = (rows: TierRows, title = ''): string =>
+  JSON.stringify(title ? { version: VERSION, rows, title } : { version: VERSION, rows });
 
 /** The tier an anime sits in, or null when unplaced. */
 export function tierOf(rows: TierRows, id: number): TierId | null {
@@ -112,16 +130,19 @@ export function resolveTierList<T extends AnimeSummary>(rows: TierRows, watched:
 
 interface TierStore {
   rows: TierRows;
+  /** Custom poster title ('' = localized default). */
+  title: string;
+  setTitle: (title: string) => void;
   move: (id: number, tier: TierId | null, beforeId?: number | null) => void;
   /** Every placement of the CURRENT watched list goes back to the tray (placements of removed titles are kept). */
   clear: (watchedIds: readonly number[]) => void;
 }
 
-function read(storage: StorageLike | null): TierRows {
+function read(storage: StorageLike | null): TierState {
   try {
-    return parseTierRows(storage?.getItem(TIER_LIST_KEY) ?? null);
+    return parseTierState(storage?.getItem(TIER_LIST_KEY) ?? null);
   } catch {
-    return emptyRows();
+    return { rows: emptyRows(), title: '' };
   }
 }
 
@@ -129,7 +150,8 @@ const storage = browserStorage();
 const sandboxed = () => useGraphStore.getState().isSharedView;
 
 export const useTierStore = create<TierStore>((set, get) => ({
-  rows: sandboxed() ? emptyRows() : read(storage),
+  ...(sandboxed() ? { rows: emptyRows(), title: '' } : read(storage)),
+  setTitle: (title) => set({ title: cleanTierTitle(title) }),
   move: (id, tier, beforeId) => set({ rows: moveInRows(get().rows, id, tier, beforeId) }),
   clear: (watchedIds) => {
     const drop = new Set(watchedIds);
@@ -141,9 +163,9 @@ export const useTierStore = create<TierStore>((set, get) => ({
 
 // Write-through (tier edits are rare, discrete clicks — no debounce needed). Sandbox edits stay in memory.
 useTierStore.subscribe((state, prev) => {
-  if (state.rows === prev.rows || sandboxed() || !storage) return;
+  if ((state.rows === prev.rows && state.title === prev.title) || sandboxed() || !storage) return;
   try {
-    storage.setItem(TIER_LIST_KEY, serializeTierRows(state.rows));
+    storage.setItem(TIER_LIST_KEY, serializeTierRows(state.rows, state.title));
   } catch {
     /* quota / blocked storage: the tier list still works for this visit */
   }
@@ -152,12 +174,12 @@ useTierStore.subscribe((state, prev) => {
 // Entering a shared sandbox starts from a blank tier list; leaving it (or adopting the map) reloads the visitor's own.
 useGraphStore.subscribe((state, prev) => {
   if (state.isSharedView === prev.isSharedView) return;
-  useTierStore.setState({ rows: state.isSharedView ? emptyRows() : read(storage) });
+  useTierStore.setState(state.isSharedView ? { rows: emptyRows(), title: '' } : read(storage));
 });
 
 // Another tab edited the tier list.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key === TIER_LIST_KEY && !sandboxed()) useTierStore.setState({ rows: parseTierRows(e.newValue) });
+    if (e.key === TIER_LIST_KEY && !sandboxed()) useTierStore.setState(parseTierState(e.newValue));
   });
 }

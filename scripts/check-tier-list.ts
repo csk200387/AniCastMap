@@ -1,6 +1,6 @@
 // Tier-list state rules (pure functions + sanitiser). Run: node --import tsx scripts/check-tier-list.ts
 import assert from 'node:assert/strict';
-import { emptyRows, moveInRows, parseTierRows, resolveTierList, serializeTierRows, TIER_IDS, tierOf } from '../src/lib/tierList';
+import { emptyRows, MAX_TIER_TITLE, moveInRows, parseTierRows, parseTierState, resolveTierList, serializeTierRows, TIER_IDS, tierOf, tierStatsText } from '../src/lib/tierList';
 import type { AnimeSummary } from '../src/types/contract';
 
 const anime = (id: number): AnimeSummary => ({ id, title: { romaji: `A${id}`, english: null, native: null }, coverImage: '', color: '#8b9cff', seasonYear: 2020 });
@@ -40,5 +40,13 @@ const dirty = parseTierRows(JSON.stringify({ version: 1, rows: { S: [1, 1, -4, '
 assert.deepEqual(dirty.S, [1, 7]);
 assert.deepEqual(dirty.A, [8], 'an id lives in one row only');
 assert.equal((dirty as Record<string, unknown>).Z, undefined);
+
+// Custom title round-trip, sanitising, and old envelopes without a title.
+assert.deepEqual(parseTierState(serializeTierRows(rows, '내 2026 애니')), { rows, title: '내 2026 애니' });
+assert.equal(parseTierState(serializeTierRows(rows)).title, '');
+assert.equal(parseTierState(JSON.stringify({ version: 1, rows: {}, title: 'a\nb' + 'x'.repeat(200) })).title.length, MAX_TIER_TITLE);
+assert.ok(!parseTierState(JSON.stringify({ version: 1, rows: {}, title: 'a\nb' })).title.includes('\n'));
+assert.equal(parseTierState(JSON.stringify({ version: 1, rows: {}, title: 42 })).title, '');
+assert.equal(tierStatsText(5, 8), '5 of 8 ranked');
 
 console.log('tier-list: all checks passed');

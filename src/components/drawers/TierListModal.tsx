@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ClipboardCopy, Download, Loader2, RotateCcw, Undo2, X } from 'lucide-react';
+import { Check, ClipboardCopy, Download, Loader2, Pencil, RotateCcw, Undo2, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGraphStore } from '../../store/useGraphStore';
 import { useT } from '../../i18n/ui';
 import { pickTitle, type AnimeRecord } from '../../types/contract';
-import { resolveTierList, TIER_COLORS, TIER_IDS, tierOf, useTierStore, type TierId, type TierRows } from '../../lib/tierList';
+import { MAX_TIER_TITLE, resolveTierList, TIER_COLORS, TIER_IDS, TIER_IMAGE_BRAND, TIER_IMAGE_CTA, tierOf, tierStatsText, useTierStore, type TierId, type TierRows } from '../../lib/tierList';
 import { drawTierCard, tierCardBlob, type TierCardData } from '../../lib/tierCard';
 import { cx } from '../nodes/nodeTheme';
 
@@ -26,6 +26,9 @@ function TierDialog() {
   const { watched, locale, isPhone } = useGraphStore(useShallow((s) => ({ watched: s.watchedAnime, locale: s.locale, isPhone: s.isPhone })));
   const rows = useTierStore((s) => s.rows);
   const move = useTierStore((s) => s.move);
+  const customTitle = useTierStore((s) => s.title);
+  const setTitle = useTierStore((s) => s.setTitle);
+  const posterTitle = customTitle.trim() || t.tierTitle;
   const close = () => useGraphStore.getState().setTierListOpen(false);
 
   const list = useMemo(() => resolveTierList(rows, watched), [rows, watched]);
@@ -59,6 +62,11 @@ function TierDialog() {
     panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Typing the title must never place posters (S/A/…/Backspace are ordinary keys there).
+      if (e.target instanceof Element && e.target.matches('input, textarea, [contenteditable="true"]')) {
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+        return;
+      }
       const sel = selectedRef.current;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -122,11 +130,11 @@ function TierDialog() {
     const labels = {} as TierCardData['labels'];
     for (const tier of TIER_IDS) labels[tier] = label(tier);
     return {
-      title: t.tierTitle,
-      brand: t.brand,
+      title: posterTitle,
+      brand: TIER_IMAGE_BRAND,
       date: new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : locale === 'ja' ? 'ja-JP' : 'en-US', { dateStyle: 'medium' }).format(new Date()),
-      stats: t.tierStats(placed, watched.length),
-      cta: t.tierCta,
+      stats: tierStatsText(placed, watched.length),
+      cta: TIER_IMAGE_CTA,
       labels,
       rows: tiles,
     };
@@ -245,7 +253,7 @@ function TierDialog() {
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label={t.tierTitle}
+        aria-label={posterTitle}
         data-tier-dialog=""
         initial={{ opacity: 0, y: 14, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -259,8 +267,25 @@ function TierDialog() {
         <header className={cx('flex shrink-0 flex-col gap-2 border-b border-white/8', isPhone ? 'px-3 py-2.5' : 'px-4 py-3')}>
           <div className="flex items-center gap-3">
             <div className="mr-auto min-w-0">
-              <h2 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-white">{t.tierTitle}</h2>
-              <p className="mt-0.5 text-[11.5px] text-zinc-400 tabular-nums" data-tier-stats="">{t.tierStats(placed, watched.length)}</p>
+              <h2 className="sr-only">{posterTitle}</h2>
+              <div className="relative max-w-[420px]">
+              <input
+                type="text"
+                value={customTitle}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={t.tierTitle}
+                maxLength={MAX_TIER_TITLE}
+                aria-label={t.tierTitleEdit}
+                title={t.tierTitleEdit}
+                data-tier-title=""
+                className={cx(
+                  '-ml-1.5 w-full rounded-md pr-6 border border-transparent bg-transparent px-1.5 font-semibold tracking-[-0.01em] text-white placeholder:text-white/85 hover:border-white/15 focus:border-white/35 focus:bg-black/30 focus:outline-none',
+                  isPhone ? 'min-h-11 text-[16px]' : 'h-7 text-[14px]',
+                )}
+              />
+              <Pencil size={12} className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+              </div>
+              <p className="mt-0.5 text-[11.5px] text-zinc-400 tabular-nums" data-tier-stats="">{tierStatsText(placed, watched.length)}</p>
             </div>
             {!isPhone && actions}
             <button

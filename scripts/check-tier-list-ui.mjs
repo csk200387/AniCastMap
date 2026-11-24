@@ -57,7 +57,16 @@ const overflow = (page) => page.evaluate(() => {
   await page.click(`[data-tier-tile="${all[5]}"]`);
   await page.keyboard.press('Backspace');
   assert.ok((await trayIds(page)).includes(all[5]), 'Backspace → tray');
-  assert.equal(await page.textContent('[data-tier-stats]'), '8편 중 5편 배치');
+  assert.equal(await page.textContent('[data-tier-stats]'), '5 of 8 ranked', 'progress line is English in every locale');
+  // Custom title: typing letters/Backspace never places posters.
+  await page.click(`[data-tier-tile="${all[6]}"]`);
+  await page.fill('[data-tier-title]', '');
+  await page.locator('[data-tier-title]').pressSequentially('Best of 2026 sad');
+  await page.keyboard.press('Backspace');
+  assert.equal(await page.inputValue('[data-tier-title]'), 'Best of 2026 sa');
+  assert.ok((await trayIds(page)).includes(all[6]), 'typing the title does not move the selected poster');
+  await page.keyboard.press('Escape');
+  await page.click(`[data-tier-tile="${all[6]}"]`);
   Object.assign(globalThis, { desktopLayout: await overflow(page) });
   assert.deepEqual(globalThis.desktopLayout, { dialogFits: true, docOverflow: false });
   await page.screenshot({ path: `${outDir}/desktop-ko.png` });
@@ -69,6 +78,7 @@ const overflow = (page) => page.evaluate(() => {
   await page.waitForSelector('[data-tier-dialog] [data-tier-tile]');
   assert.deepEqual(await rowIds(page, 'S'), [all[2], all[0], all[1]], 'S row restored after reload');
   assert.deepEqual(await rowIds(page, 'UNSEEN'), [all[4]], '안봄 restored after reload');
+  assert.equal(await page.inputValue('[data-tier-title]'), 'Best of 2026 sa', 'title restored after reload');
 
   // PNG export.
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이미지로 저장' }).click()]);
