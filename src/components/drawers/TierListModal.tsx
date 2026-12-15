@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ClipboardCopy, Download, Loader2, Pencil, RotateCcw, Undo2, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -47,6 +48,33 @@ function TierDialog() {
   const label = (tier: TierId) => (tier === 'UNSEEN' ? t.tierUnseen : tier);
   const titleOf = (a: AnimeRecord) => pickTitle(a.title, locale);
   const selectedAnime = selected === null ? undefined : watched.find((a) => a.id === selected);
+
+  /* ---------- hover title tooltip (one shared, portaled so no overflow/transform clips it) ---------- */
+  const [tip, setTip] = useState<{ el: HTMLElement; text: string } | null>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const hideTip = (el?: HTMLElement) => setTip((cur) => (!el || cur?.el === el ? null : cur));
+  // Any move/removal re-parents tiles: never leave a tooltip pointing at a stale spot.
+  useEffect(() => setTip(null), [rows, watched, locale]);
+  useEffect(() => {
+    if (!tip) return;
+    const hide = () => setTip(null);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [tip]);
+  // Re-measured every render (selection lift, tray header growth): above the poster, flipped below near the top, clamped to the viewport.
+  useLayoutEffect(() => {
+    const box = tipRef.current;
+    if (!tip || !box) return;
+    const r = tip.el.getBoundingClientRect();
+    const { width: w, height: h } = box.getBoundingClientRect();
+    const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), window.innerWidth - w - 8);
+    const top = r.top - h - 6 >= 8 ? r.top - h - 6 : Math.min(r.bottom + 6, window.innerHeight - h - 8);
+    box.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+  });
 
   // A selection that left the list (removed elsewhere) is dropped.
   useEffect(() => {
@@ -187,9 +215,12 @@ function TierDialog() {
     labelOf: (tier: TierId | null) => (tier ? label(tier) : t.tierUnplaced),
     titleOf,
     onToggle: (id: number) => setSelected((cur) => (cur === id ? null : id)),
+    onTip: (el: HTMLElement, text: string) => dragging === null && setTip({ el, text }),
+    onTipEnd: hideTip,
     onDragStart: (id: number) => {
       setDragging(id);
       setSelected(null);
+      setTip(null);
     },
     onDragEnd: () => {
       setDragging(null);
@@ -402,6 +433,18 @@ function TierDialog() {
           </>
         )}
       </motion.div>
+      {tip &&
+        createPortal(
+          <div
+            ref={tipRef}
+            aria-hidden="true"
+            data-tier-tip=""
+            className="pointer-events-none fixed top-0 left-0 z-[60] w-max max-w-[min(320px,calc(100vw-16px))] rounded-lg border border-white/15 bg-[#0d0f15]/95 px-2.5 py-1.5 text-[12.5px] leading-snug font-semibold break-keep text-white shadow-[0_8px_24px_rgba(0,0,0,0.55)] [overflow-wrap:anywhere]"
+          >
+            {tip.text}
+          </div>,
+          document.body,
+        )}
     </motion.div>
   );
 }
@@ -417,13 +460,15 @@ interface TileProps {
   labelOf: (tier: TierId | null) => string;
   titleOf: (anime: AnimeRecord) => string;
   onToggle: (id: number) => void;
+  onTip: (el: HTMLElement, text: string) => void;
+  onTipEnd: (el: HTMLElement) => void;
   onDragStart: (id: number) => void;
   onDragEnd: () => void;
   onDropOn: (e: DragEvent, anime: AnimeRecord, tier: TierId | null) => void;
 }
 
 /** One poster. Top-level (stable identity) so a re-render mid-drag never remounts the dragged element. */
-function Tile({ anime, tier, isPhone, selected, dragging, labelOf, titleOf, onToggle, onDragStart, onDragEnd, onDropOn }: TileProps) {
+function Tile({ anime, tier, isPhone, selected, dragging, labelOf, titleOf, onToggle, onTip, onTipEnd, onDragStart, onDragEnd, onDropOn }: TileProps) {
   const title = titleOf(anime);
   const isSelected = selected === anime.id;
   const [broken, setBroken] = useState(false);
@@ -434,7 +479,11 @@ function Tile({ anime, tier, isPhone, selected, dragging, labelOf, titleOf, onTo
       data-tier-tile={anime.id}
       aria-pressed={isSelected}
       aria-label={`${title} · ${labelOf(tier)}`}
-      title={title}
+      // Mouse hover / keyboard focus only: touch taps never raise the tooltip.
+      onPointerEnter={(e) => e.pointerType === 'mouse' && onTip(e.currentTarget, title)}
+      onPointerLeave={(e) => onTipEnd(e.currentTarget)}
+      onFocus={(e) => e.currentTarget.matches(':focus-visible') && onTip(e.currentTarget, title)}
+      onBlur={(e) => onTipEnd(e.currentTarget)}
       onClick={(e) => {
         e.stopPropagation();
         onToggle(anime.id);

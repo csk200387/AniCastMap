@@ -38,11 +38,37 @@ const overflow = (page) => page.evaluate(() => {
   for (const tier of ['S', 'A', 'B', 'C', 'D', 'F', 'UNSEEN']) assert.equal(await page.locator(`[data-tier-row="${tier}"]`).count(), 1, `row ${tier}`);
   assert.equal(await page.locator('[data-tier-row="UNSEEN"] button').first().innerText(), '안봄');
 
+  // Hover title tooltip: instant, full title, inside the viewport, no native title; gone on leave/drag.
+  const tip = page.locator('[data-tier-tip]');
+  const titleOfTile = async (id) => (await page.getAttribute(`[data-tier-tile="${id}"]`, 'aria-label')).split(' · ')[0];
+  assert.equal(await page.locator('[data-tier-tile][title]').count(), 0, 'no native title tooltip on posters');
+  for (const id of [all[0], all[7]]) {
+    await page.hover(`[data-tier-tile="${id}"]`);
+    assert.equal(await tip.textContent(), await titleOfTile(id), 'tooltip shows the full title');
+    const [t, b] = await Promise.all([tip.boundingBox(), page.locator(`[data-tier-tile="${id}"]`).boundingBox()]);
+    assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.width <= 1440 && t.y + t.height <= 900, 'tooltip inside viewport');
+    assert.ok(t.y + t.height <= b.y || t.y >= b.y + b.height, 'tooltip does not cover the poster');
+  }
+  await page.mouse.move(5, 5);
+  assert.equal(await tip.count(), 0, 'tooltip hides on mouse leave');
+  await page.hover(`[data-tier-tile="${all[0]}"]`);
+  await page.locator('[data-tier-rows]').dispatchEvent('scroll');
+  assert.equal(await tip.count(), 0, 'tooltip hides on scroll');
+
   // Drag onto a row, then onto a poster (insert before it).
   await page.dragAndDrop(`[data-tier-tile="${all[0]}"]`, '[data-tier-row="S"] > div');
   await page.dragAndDrop(`[data-tier-tile="${all[1]}"]`, '[data-tier-row="S"] > div');
   await page.dragAndDrop(`[data-tier-tile="${all[2]}"]`, `[data-tier-row="S"] [data-tier-tile="${all[0]}"]`);
   assert.deepEqual(await rowIds(page, 'S'), [all[2], all[0], all[1]], 'drag to row + insert before poster');
+  await page.mouse.move(5, 5);
+  assert.equal(await tip.count(), 0, 'no tooltip left floating after drags');
+  // Keyboard focus-visible shows it too.
+  await page.focus(`[data-tier-tile="${all[2]}"]`);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(await tip.textContent(), await titleOfTile(all[2]), 'tooltip on keyboard focus');
+  await page.locator('[data-tier-dialog]').focus();
+  assert.equal(await tip.count(), 0, 'tooltip hides on blur');
 
   // Tap-to-place and keyboard.
   await page.click(`[data-tier-tile="${all[3]}"]`);
@@ -120,6 +146,7 @@ const overflow = (page) => page.evaluate(() => {
   await page.tap(`[data-tier-tile="${all[0]}"]`);
   await page.tap('[data-tier-return]');
   assert.ok((await trayIds(page)).includes(all[0]), 'phone tap tray → unplaced');
+  assert.equal(await page.locator('[data-tier-tip]').count(), 0, 'taps never raise the hover tooltip');
   await page.tap(`[data-tier-tile="${all[0]}"]`);
   await page.tap('[data-tier-row="A"] > div');
   const layout = await overflow(page);
