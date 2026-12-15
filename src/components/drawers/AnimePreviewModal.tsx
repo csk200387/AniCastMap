@@ -179,11 +179,17 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
               </button>
             </div>
           ) : !record ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-hidden="true">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="sc-skeleton h-[60px] rounded-xl" />
-              ))}
-            </div>
+            <>
+              <p role="status" className="mb-2 flex items-center gap-1.5 text-[11.5px] text-zinc-400">
+                <Loader2 size={12} className="animate-spin text-[#7cf3ff] motion-reduce:animate-none" aria-hidden="true" />
+                {t.castLoadingPlain}
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-hidden="true">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="sc-skeleton h-[60px] rounded-xl" />
+                ))}
+              </div>
+            </>
           ) : (
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {cast.map((c) => {

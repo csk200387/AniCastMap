@@ -3,7 +3,7 @@ import { instantAnimeSearch, searchFranchiseRoot, searchFranchiseSummary } from 
 export { instantAnimeSearch, searchIndexReady } from './searchIndex';
 import type { AnimeDataSource, AnimeFormat, AnimeRecord, AnimeSummary, CastEntry, CharacterRole, FilmographyEntry, VoiceActorRecord } from '../types/contract';
 import { KO_SEIYUU } from '../data/koreanSeiyuu';
-import { DISPLAY_CAST, MAINLINE_FORMATS } from '../types/contract';
+import { DISPLAY_CAST, franchiseMemberIds, MAINLINE_FORMATS } from '../types/contract';
 import type { RankedCastEntry } from './franchise';
 import { PRESET_ANIME } from '../data/presetAnime';
 import { KO_TITLES } from '../data/koreanTitles';
@@ -77,12 +77,16 @@ function summary(m: MediaSummary): AnimeSummary {
     seasonYear: m.seasonYear ?? null, format: m.format, studio: m.studios?.nodes.map(s => s.name).join(', ') ?? '',
     genres: m.genres ?? [], popularity: m.popularity ?? 0 };
 }
-function record(m: Media): AnimeRecord {
+type CastEdge = NonNullable<Media['c1']>['edges'][number];
+function castEntries(edges: readonly CastEdge[]): RankedCastEntry[] {
   const seen = new Set<number>();
-  const fullCastPool: RankedCastEntry[] = [...(m.c1?.edges ?? []), ...(m.c2?.edges ?? [])].filter(e => {
+  return edges.filter(e => {
     if (seen.has(e.node.id)) return false; seen.add(e.node.id); return true;
   }).map(e => ({ character: person(e.node, 'character', false), role: e.role,
     ...selectVoiceCredits(e.voiceActorRoles.map(c => ({...c,voiceActor:person(c.voiceActor,'voiceActor',false)}))), favourites: e.node.favourites ?? 0 }));
+}
+function record(m: Media): AnimeRecord {
+  const fullCastPool = castEntries([...(m.c1?.edges ?? []), ...(m.c2?.edges ?? [])]);
   return { ...summary(m), fullCastPool, cast: fullCastPool.slice(0, DISPLAY_CAST) };
 }
 function delay(ms: number, signal: AbortSignal, urgent = false): Promise<void> {
@@ -355,13 +359,16 @@ export const SHALLOW_BATCH = 4;
  * a failed batch (complexity, a 404 on one alias fails the whole GraphQL request) is retried one id at a time,
  * so one bad id never takes its neighbours down. Ids that still fail are simply absent from the map.
  */
-export async function getAnimeShallow(ids: readonly number[], signal: AbortSignal = new AbortController().signal, opts?: { urgent?: boolean }): Promise<Map<number, AnimeRecord>> {
+export async function getAnimeShallow(ids: readonly number[], signal: AbortSignal = new AbortController().signal, opts?: { urgent?: boolean; onBatch?: (records: readonly AnimeRecord[]) => void }): Promise<Map<number, AnimeRecord>> {
   const out = new Map<number, AnimeRecord>();
   for (const id of ids) { const known = records.get(id); if (known) out.set(id, known); }
+  if (out.size) opts?.onBatch?.([...out.values()]);
   const load = async (group: readonly number[]) => {
     const data = await pacedRequest<Record<string, Media | null>>(
       `{${group.map((id, j) => `k${j}: Media(id:${id},type:ANIME){${summaryFields} ${castPage(1)} ${castPage(2)}}`).join('\n')}}`, {}, signal, opts?.urgent);
-    group.forEach((id, j) => { const m = data[`k${j}`]; if (m) { const r = record(m); localNames(r.fullCastPool!); out.set(id, r); } });
+    const batch: AnimeRecord[] = [];
+    group.forEach((id, j) => { const m = data[`k${j}`]; if (m) { const r = record(m); localNames(r.fullCastPool!); out.set(id, r); batch.push(r); } });
+    if (batch.length) opts?.onBatch?.(batch); // live restore progress: each batch as it lands
   };
   const rethrowAbort = (error: unknown) => { if (isAbort(error) && signal.aborted) throw error; };
   const missing = [...new Set(ids)].filter(id => !out.has(id));
@@ -500,7 +507,55 @@ export async function refineFilmographyNames(entries: readonly FilmographyEntry[
   }
   return changed;
 }
+/* ------------------------------------------------------------------ */
+/* Full cast (inspector): every MAIN / SUPPORTING / BACKGROUND credit  */
+/* ------------------------------------------------------------------ */
+/** Pages per request: ≈22 complexity each → ≈264 of AniList's 500 budget (loadFranchise measured 16 pages ≈ 350). */
+export const FULL_CAST_PAGES_PER_REQUEST = 12;
+/** ponytail: 1000 characters per franchise member; raise if a long-runner's tail ever matters. */
+const FULL_CAST_MAX_PAGES = 40;
+const fullCastPage = (page: number) => `characters(page:${page},sort:[ROLE,FAVOURITES_DESC,RELEVANCE],perPage:25){pageInfo{hasNextPage} edges{role node{${personFields} favourites} voiceActorRoles(language:JAPANESE,sort:[RELEVANCE,ID]){roleNotes dubGroup voiceActor{${personFields}}}}}`;
+type CastConnection = { pageInfo: { hasNextPage: boolean }; edges: CastEdge[] } | null;
+const fullCasts = new Map<number, CastEntry[]>();
+/**
+ * Pages every franchise member in parallel aliases (round-robin share of the per-request page budget), stopping a
+ * member at its first `hasNextPage: false`. Requests go through pacedRequest (rate budget, 429 back-off, transport
+ * cache), so a reopened inspector replays from cache. Partial progress is reported but only a complete list is cached.
+ */
+export async function getAnimeFullCast(anime: AnimeSummary, signal: AbortSignal = new AbortController().signal, onUpdate?: (cast: CastEntry[]) => void): Promise<CastEntry[]> {
+  checkAbort(signal);
+  const cached = fullCasts.get(anime.id);
+  if (cached) return cached;
+  const members = franchiseMemberIds(anime);
+  const edges = new Map<number, CastEdge[]>(members.map(id => [id, []]));
+  const next = new Map(members.map(id => [id, 1]));
+  // Members in release order → mergeFranchiseCast keeps the earliest credit's relevance; ensureKoName applied now.
+  const merged = () => mergeFranchiseCast(members.map(id => ({ cast: [], fullCastPool: castEntries(edges.get(id)!) })), true, true);
+  while (next.size) {
+    const share = Math.max(1, Math.floor(FULL_CAST_PAGES_PER_REQUEST / next.size));
+    const plan = [...next].flatMap(([member, from]) =>
+      Array.from({ length: Math.min(share, FULL_CAST_MAX_PAGES + 1 - from) }, (_, k) => ({ member, page: from + k })));
+    const data = await pacedRequest<Record<string, { characters: CastConnection } | null>>(
+      `{${plan.map(({ member, page }, i) => `p${i}: Media(id:${member},type:ANIME){${fullCastPage(page)}}`).join('\n')}}`, {}, signal);
+    plan.forEach(({ member, page }, i) => {
+      if (!next.has(member)) return; // an earlier page of this batch was the member's last
+      const connection = data[`p${i}`]?.characters;
+      edges.get(member)!.push(...(connection?.edges ?? []));
+      if (connection?.pageInfo.hasNextPage && page < FULL_CAST_MAX_PAGES) next.set(member, page + 1); else next.delete(member);
+    });
+    checkAbort(signal);
+    if (next.size) onUpdate?.(merged());
+  }
+  const cast = merged();
+  fullCasts.set(anime.id, cast);
+  // Non-blocking Wikidata pass for labels the local dictionary could only transliterate (patched in place).
+  if (onUpdate) void enrichKoreanNames([{ ...anime, cast: [], fullCastPool: cast }], signal)
+    .then(() => { if (!signal.aborted) onUpdate([...cast]); }, () => {});
+  return cast;
+}
 export const anilistDataSource: AnimeDataSource = {
+  getAnimeFullCast,
+  peekAnimeFullCast(animeId) { return fullCasts.get(animeId); },
   presets: PRESET_ANIME,
   async getAnime(id, signal) {
     checkAbort(signal);

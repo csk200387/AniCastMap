@@ -3,6 +3,7 @@ import { PanelLeftOpen } from 'lucide-react';
 import { useGraphStore } from '../../store/useGraphStore';
 import { useT } from '../../i18n/ui';
 import { cx } from '../nodes/nodeTheme';
+import { RestoreLoadingView } from './RestoreLoadingView';
 
 export const OPEN_WATCHED_LIST_EVENT = 'anicast:open-watched-list';
 
@@ -21,15 +22,7 @@ export function EmptyState() {
 
   const shared = useGraphStore((s) => s.isSharedView);
 
-  if (restoring) {
-    return (
-      <div className={`pointer-events-none fixed inset-0 ${isPhone ? 'z-10' : 'z-20'} flex items-center justify-center p-4`}>
-        <p role="status" className="sc-surface rounded-lg px-4 py-2.5 text-[13px] text-zinc-300">
-          {t.restoring}
-        </p>
-      </div>
-    );
-  }
+  if (restoring) return <RestoreLoadingView />;
 
   if (!isPhone && leftDrawerOpen) return null;
 

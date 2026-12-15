@@ -178,9 +178,15 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
               </button>
             </div>
           ) : !film ? (
-            <div className="flex flex-col gap-1.5" aria-hidden="true">
-              {Array.from({ length: 7 }).map((_, i) => <div key={i} className="sc-skeleton h-[64px] rounded-xl" />)}
-            </div>
+            <>
+              <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-[11.5px] text-zinc-400">
+                <Loader2 size={12} className="animate-spin text-[#7cf3ff] motion-reduce:animate-none" aria-hidden="true" />
+                {t.filmographyLoading}
+              </p>
+              <div className="flex flex-col gap-1.5" aria-hidden="true">
+                {Array.from({ length: 7 }).map((_, i) => <div key={i} className="sc-skeleton h-[64px] rounded-xl" />)}
+              </div>
+            </>
           ) : rows.length === 0 ? (
             <p className="rounded-xl border border-dashed border-white/10 px-3 py-6 text-center text-[12px] text-zinc-500">{t.pickerEmpty}</p>
           ) : (

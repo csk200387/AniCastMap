@@ -190,6 +190,46 @@ export function vaIdentityKeys(va: VoiceActorRecord): string[] {
   return keys;
 }
 
+/** A voice actor heard in 2+ of the given anime (restore loader preview). One credit per anime, pool order. */
+export interface LiveBridge {
+  voiceActor: VoiceActorRecord;
+  credits: { anime: AnimeSummary; character: CharacterRecord }[];
+}
+
+/**
+ * Bridges among `records` by primary voice actor (`fullCastPool ?? cast`), most-connected first, ties in
+ * discovery order. ponytail: two groups that only later turn out to share a key are not merged (rare duplicate pages).
+ */
+export function findLiveBridges(records: readonly AnimeRecord[]): LiveBridge[] {
+  const groups: LiveBridge[] = [];
+  const byKey = new Map<string, LiveBridge>();
+  for (const anime of records) {
+    for (const entry of anime.fullCastPool ?? anime.cast) {
+      const va = entry.voiceActor;
+      if (!va) continue;
+      const keys = vaIdentityKeys(va);
+      let group = keys.map((k) => byKey.get(k)).find(Boolean);
+      if (!group) groups.push((group = { voiceActor: va, credits: [] }));
+      for (const k of keys) byKey.set(k, group);
+      if (!group.credits.some((c) => c.anime.id === anime.id)) group.credits.push({ anime, character: entry.character });
+    }
+  }
+  return groups.filter((g) => g.credits.length >= 2).sort((a, b) => b.credits.length - a.credits.length);
+}
+
+/** Live state of a full-screen restore (saved map, share or backup link) — drives the restore loader. */
+export interface RestoreProgress {
+  source: 'saved' | 'share' | 'backup';
+  /** Anime in the list being restored. */
+  total: number;
+  /** Anime whose cast has arrived (or definitively failed), cache / preset hits included. */
+  loaded: number;
+  /** 'connecting': every cast is in, the graph is being built. */
+  phase: 'fetching' | 'connecting';
+  /** Records with a cast so far, in arrival order. */
+  resolved: readonly AnimeRecord[];
+}
+
 export interface FilmographyEntry {
   anime: AnimeSummary;
   character: CharacterRecord;
@@ -217,11 +257,20 @@ export interface AnimeDataSource {
   peekVoiceActorFilmography?(voiceActorId: number): FilmographyEntry[] | undefined;
   /** Fast first frame for many ids at once (shared links): requested id → single-media record, batched. */
   /** `urgent`: the visitor is waiting on it (an add) — take the next request slot ahead of background loads. */
-  getAnimeShallow?(ids: readonly number[], signal?: AbortSignal, opts?: { urgent?: boolean }): Promise<Map<number, AnimeRecord>>;
+  getAnimeShallow?(ids: readonly number[], signal?: AbortSignal, opts?: { urgent?: boolean; onBatch?: (records: readonly AnimeRecord[]) => void }): Promise<Map<number, AnimeRecord>>;
   /** 성우 검색: Korean-aware voice actor lookup (local dictionary → AniList / Wikidata). Cached. */
   searchVoiceActors?(query: string, signal?: AbortSignal): Promise<VoiceActorRecord[]>;
   /** Background Korean-label pass over filmography entries (patched in place). true when any label changed. */
   refineFilmographyNames?(entries: readonly FilmographyEntry[], signal?: AbortSignal): Promise<boolean>;
+  /**
+   * EVERY credited character of the anime — MAIN, SUPPORTING and BACKGROUND, including entries without a JP voice
+   * actor — across all pages and all franchise members (deduped by character.id, highest role wins, primary VA +
+   * subVoiceActors kept), role order then popularity. `onUpdate` receives the merged list after each page batch and
+   * once more after the background Korean-name pass. Cached once complete; rejects offline (callers keep their pool).
+   */
+  getAnimeFullCast?(anime: AnimeSummary, signal?: AbortSignal, onUpdate?: (cast: CastEntry[]) => void): Promise<CastEntry[]>;
+  /** Synchronous read of a completed getAnimeFullCast result. No network. */
+  peekAnimeFullCast?(animeId: number): CastEntry[] | undefined;
   /**
    * Full CANONICAL record incl. merged cast. ANY franchise member id resolves to the franchise
    * root's record. Presets resolve instantly. Cached.
@@ -535,4 +584,11 @@ export type BuildGraph = (
   previous?: GraphData | null,
   options?: GraphOptions,
   focusedNodeId?: string | null,
+  pinnedCast?: PinnedCast,
 ) => GraphData;
+
+/**
+ * Characters the user added to the map by hand, per watched anime id. Always drawn — regardless of
+ * `showSupportingRoles`, `bridgesOnly` or MAX_SOLO_NODES — and merged into the pool when outside `fullCastPool`.
+ */
+export type PinnedCast = Readonly<Record<number, readonly CastEntry[]>>;

@@ -21,7 +21,7 @@ import {
   type StorageLike,
 } from '../services/userState';
 import { backupParam, backupUrl, decodeShare, sharedParam, type SharedMap } from '../services/shareCodec';
-import { franchiseMemberIds, type AnimeDataSource, type AnimeRecord } from '../types/contract';
+import { franchiseMemberIds, type AnimeDataSource, type AnimeRecord, type PinnedCast, type RestoreProgress } from '../types/contract';
 import { rebuildGraph } from './rebuildGraph';
 
 const store = useGraphStore;
@@ -31,9 +31,39 @@ const own: { storage: StorageLike | null; cache: CastCache } = { storage: null, 
 let persistence: PersistenceHandle | null = null;
 export const flushSavedState = (): void => persistence?.flush();
 /** What "초기화" last cleared, for one "되돌리기". */
-let cleared: { watched: AnimeRecord[]; anchorAnimeId: number | null; hadGraph: boolean } | null = null;
+let cleared: { watched: AnimeRecord[]; anchorAnimeId: number | null; hadGraph: boolean; pins: PinnedCast } | null = null;
 let restoreRevision = 0;
 const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+/** How long the loader shows "connecting" before the (synchronous) graph build. Skipped without a frame clock (tests). */
+const CONNECT_HOLD_MS = 320;
+
+/**
+ * Feeds `restoreProgress` for one restore. `initial`: request id → record already in hand (preset / cast cache).
+ * `tick` marks a request id done (record, or null when it failed); updates stop once another restore/reset took over.
+ */
+function trackProgress(revision: number, source: RestoreProgress['source'], total: number, initial: Iterable<readonly [number, AnimeRecord]>) {
+  const done = new Map<number, AnimeRecord | null>(initial);
+  const publish = (phase: RestoreProgress['phase']) => {
+    if (revision !== restoreRevision) return;
+    const resolved = new Map<number, AnimeRecord>();
+    for (const r of done.values()) if (r && !resolved.has(r.id)) resolved.set(r.id, r);
+    store.setState({ restoreProgress: { source, total, loaded: Math.min(done.size, total), phase, resolved: [...resolved.values()] } });
+  };
+  publish('fetching');
+  return {
+    tick(id: number, record: AnimeRecord | null) {
+      if (done.get(id)) return;
+      done.set(id, record);
+      publish('fetching');
+    },
+    /** Every cast is in: show "connecting", resolve once the loader had a chance to paint it. */
+    connect(): Promise<void> {
+      publish('connecting');
+      return new Promise((resolve) => (typeof requestAnimationFrame === 'function' ? setTimeout(resolve, CONNECT_HOLD_MS) : resolve()));
+    },
+  };
+}
 
 /** Every franchise member id → its preset record. */
 const presetIndex = (ds: AnimeDataSource) =>
@@ -45,17 +75,17 @@ export function resetWatchedList(): void {
   if (!s.watchedAnime.length) return;
   s.closeAnimePreview();
   restoreRevision++;
-  cleared = { watched: s.watchedAnime, anchorAnimeId: s.anchorAnimeId, hadGraph: s.graph !== null };
-  store.setState({ watchedAnime: [], anchorAnimeId: null, restoring: false, addingAnimeIds: new Set(), addErrors: new Map(), additionNotice: null, lastCleared: { count: s.watchedAnime.length } });
+  cleared = { watched: s.watchedAnime, anchorAnimeId: s.anchorAnimeId, hadGraph: s.graph !== null, pins: s.pinnedCastByAnime };
+  store.setState({ watchedAnime: [], anchorAnimeId: null, pinnedCastByAnime: {}, restoring: false, restoreProgress: null, addingAnimeIds: new Set(), addErrors: new Map(), additionNotice: null, lastCleared: { count: s.watchedAnime.length } });
   s.setGraph(null);
 }
 
 /** "되돌리기": put back exactly what "초기화" cleared (records, favourite, and the map if one was on screen). */
 export function undoReset(): void {
   if (!cleared || store.getState().watchedAnime.length > 0) return;
-  const { watched, anchorAnimeId, hadGraph } = cleared;
+  const { watched, anchorAnimeId, hadGraph, pins } = cleared;
   cleared = null;
-  store.setState({ watchedAnime: watched, anchorAnimeId, lastCleared: null });
+  store.setState({ watchedAnime: watched, anchorAnimeId, pinnedCastByAnime: pins, lastCleared: null });
   if (hadGraph && anchorAnimeId !== null) rebuildGraph();
 }
 
@@ -71,10 +101,10 @@ function restoreGraph(): void {
   try {
     rebuildGraph();
   } catch {
-    store.setState({ restoring: false });
+    store.setState({ restoring: false, restoreProgress: null });
     return;
   }
-  store.setState({ instantGenesis: true, restoring: false });
+  store.setState({ instantGenesis: true, restoring: false, restoreProgress: null });
 }
 
 /** Swap in the full record once it arrives (no graph rebuild). A canonical-id collision drops the duplicate instead. */
@@ -124,7 +154,12 @@ function restore(ds: AnimeDataSource, saved: PersistedState, cache: CastCache): 
     showNameLabels: saved.showNameLabels ?? false,
     liveUpdate: saved.liveUpdate ?? true,
     restoring: saved.hasGeneratedGraph && missing.length > 0,
+    restoreProgress: null,
   });
+  // The loader only shows while a saved map waits for casts (same condition as `restoring`).
+  const progress = store.getState().restoring
+    ? trackProgress(revision, 'saved', records.length, records.filter((r) => !missing.includes(r)).map((r) => [r.id, r] as const))
+    : null;
 
   const wantGraph = saved.hasGeneratedGraph && anchor !== null;
   async function hydrate(record: AnimeRecord, refresh: boolean) {
@@ -135,20 +170,24 @@ function restore(ds: AnimeDataSource, saved: PersistedState, cache: CastCache): 
       if (!active()) return;
       applyRecord(record.id, full);
       if (!refresh) {
+        progress?.tick(record.id, full);
         store.getState().markAdding(record.id, false);
         if (store.getState().graph) rebuildGraph({ extend: true });
       }
     } catch (err) {
-      if (!refresh && active()) store.getState().markAdding(record.id, false, String(err));
+      if (!refresh && active()) {
+        progress?.tick(record.id, null);
+        store.getState().markAdding(record.id, false, String(err));
+      }
     }
   }
 
   const finish = () => {
     if (revision !== restoreRevision) return;
     if (wantGraph && !store.getState().graph) restoreGraph();
-    else store.setState({ restoring: false });
+    else store.setState({ restoring: false, restoreProgress: null });
   };
-  if (missing.length) void Promise.all(missing.map((record) => hydrate(record, false))).then(finish);
+  if (missing.length) void Promise.all(missing.map((record) => hydrate(record, false))).then(() => (progress ? progress.connect().then(finish) : finish()));
   else finish();
 
   for (const record of stale) void hydrate(record, true);
@@ -203,7 +242,7 @@ export function adoptOtherTab(ds: AnimeDataSource, key: string | null, handle: P
   if (!next || (sameIds(next.watched.map((w) => w.id), mine.watchedAnime.map((a) => a.id)) && next.anchorAnimeId === mine.anchorAnimeId)) return;
   mine.closeAnimePreview();
   mine.setGraph(null);
-  store.setState({ watchedAnime: [], anchorAnimeId: null });
+  store.setState({ watchedAnime: [], anchorAnimeId: null, pinnedCastByAnime: {} });
   restore(ds, next, readCastCache(own.storage));
   handle.adopted();
 }
@@ -233,6 +272,7 @@ function genesisSettled(): Promise<void> {
 function bootShared(ds: AnimeDataSource, shared: SharedMap, saved: PersistedState | null, cache: CastCache, source: 'share' | 'backup' = 'share'): void {
   // My own backup link in a browser with nothing saved: nothing to protect, so it becomes my list once loaded.
   const adopt = source === 'backup' && !saved?.watched.length;
+  const revision = ++restoreRevision;
   const presets = presetIndex(ds);
   const savedById = new Map(saved?.watched.map((s) => [s.id, s]) ?? []);
   /** requested id → record (a franchise-merged record may carry a different canonical id; lookups stay by request). */
@@ -249,11 +289,13 @@ function bootShared(ds: AnimeDataSource, shared: SharedMap, saved: PersistedStat
     ownSavedCount: saved?.watched.length ?? 0,
     watchedAnime: [],
     anchorAnimeId: null,
+    pinnedCastByAnime: {},
     locale: shared.locale,
     viewMode: shared.viewMode,
     showSupportingRoles: shared.showSupportingRoles,
     includeSubVoiceActors: shared.includeSubVoiceActors,
     restoring: missing.length > 0,
+    restoreProgress: null,
   });
   const start = () => {
     // The sender's order. Distinct shared ids only collapse when they resolve to the very same canonical record.
@@ -263,7 +305,7 @@ function bootShared(ds: AnimeDataSource, shared: SharedMap, saved: PersistedStat
       if (r && !list.some((x) => x.id === r.id)) list.push(r);
     }
     const anchor = list.find((r) => r.id === shared.anchorAnimeId || franchiseMemberIds(r).includes(shared.anchorAnimeId)) ?? list[0];
-    store.setState({ watchedAnime: list, anchorAnimeId: anchor?.id ?? null, restoring: false });
+    store.setState({ watchedAnime: list, anchorAnimeId: anchor?.id ?? null, restoring: false, restoreProgress: null });
     if (anchor) rebuildGraph();
     if (adopt) {
       store.setState({ isSharedView: false, restoredFromBackup: list.length });
@@ -272,15 +314,26 @@ function bootShared(ds: AnimeDataSource, shared: SharedMap, saved: PersistedStat
   };
   if (!missing.length) return start();
 
+  const progress = trackProgress(revision, source, new Set(shared.watched).size, loaded);
+  const pending = new Set(missing);
   void (async () => {
-    const shallow = ds.getAnimeShallow ? await ds.getAnimeShallow(missing).catch(() => new Map<number, AnimeRecord>()) : new Map<number, AnimeRecord>();
+    const shallow = ds.getAnimeShallow
+      ? await ds.getAnimeShallow(missing, undefined, { onBatch: (batch) => { for (const r of batch) if (pending.has(r.id)) progress.tick(r.id, r); } })
+        .catch(() => new Map<number, AnimeRecord>())
+      : new Map<number, AnimeRecord>();
     const partial: number[] = [];
     for (const [id, r] of shallow) {
       loaded.set(id, r);
+      progress.tick(id, r); // ids onBatch could not attribute (a cached franchise record under a member id)
       if (ds.peekAnime?.(id) !== r) { provisionalRecords.add(r); partial.push(id); }
     }
-    await Promise.allSettled(missing.filter((id) => !loaded.has(id)).map((id) => ds.getAnime(id).then((r) => { loaded.set(id, r); })));
+    await Promise.allSettled(missing.filter((id) => !loaded.has(id)).map((id) => ds.getAnime(id).then(
+      (r) => { loaded.set(id, r); progress.tick(id, r); },
+      (err: unknown) => { progress.tick(id, null); throw err; },
+    )));
     if (!store.getState().isSharedView) return; // the visitor left the sandbox meanwhile (an adopted backup stays below)
+    await progress.connect();
+    if (!store.getState().isSharedView) return;
     start();
     let changed = false;
     await Promise.allSettled(partial.map((id) => ds.getAnime(id).then((full) => {
@@ -314,7 +367,7 @@ export function returnToMyMap(ds: AnimeDataSource): void {
   const saved = loadUserState(own.storage);
   store.getState().closeAnimePreview();
   store.getState().setGraph(null);
-  store.setState({ watchedAnime: [], anchorAnimeId: null });
+  store.setState({ watchedAnime: [], anchorAnimeId: null, pinnedCastByAnime: {} });
   if (saved) restore(ds, saved, own.cache);
   else store.setState({ leftDrawerOpen: false });
   store.setState({ isSharedView: false });
@@ -334,7 +387,7 @@ export function mergeSharedIntoMine(ds: AnimeDataSource): void {
     if (pool.length && !presets.has(r.id) && !provisionalRecords.has(r)) own.cache.set(r.id, { savedAt: Date.now(), pool });
   }
   store.getState().setGraph(null);
-  store.setState({ watchedAnime: [], anchorAnimeId: null });
+  store.setState({ watchedAnime: [], anchorAnimeId: null, pinnedCastByAnime: {} });
   restore(ds, { ...saved, watched: [...saved.watched, ...extras.map(toSummary)], hasGeneratedGraph: true }, own.cache);
   store.setState({ isSharedView: false });
   clearShareParam();

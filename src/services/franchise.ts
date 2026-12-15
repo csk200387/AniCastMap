@@ -5,8 +5,8 @@ import { ensureKoName } from './localize';
 export const roleOrder: Record<CharacterRole, number> = { MAIN: 0, SUPPORTING: 1, BACKGROUND: 2 };
 /** Fetch-only ranking metadata; not part of the public CastEntry contract. */
 export type RankedCastEntry = CastEntry & { favourites?: number };
-/** Members are in release order; one merged entry per character. */
-export function mergeFranchiseCast(members: readonly Pick<AnimeRecord, 'cast' | 'fullCastPool'>[], localize = true): CastEntry[] {
+/** Members are in release order; one merged entry per character. `all`: keep voiceless entries and skip the pool cap. */
+export function mergeFranchiseCast(members: readonly Pick<AnimeRecord, 'cast' | 'fullCastPool'>[], localize = true, all = false): CastEntry[] {
   const found = new Map<number, { entry: CastEntry; primaries: Set<number>; subs: Map<number, SubVoiceActor>; firstPrimary: CastEntry['voiceActor']; primaryByRole: Map<CharacterRole, NonNullable<CastEntry['voiceActor']>>; appearances: number; favourites: number; relevance: number }>();
   let relevance = 0;
   for (const member of members) {
@@ -41,5 +41,5 @@ export function mergeFranchiseCast(members: readonly Pick<AnimeRecord, 'cast' | 
     .map(({entry, primaries, subs, firstPrimary, primaryByRole}) => {
       const subVoiceActors = [...subs.values()].filter(s => !primaries.has(s.voiceActor.id));
       return {...entry, voiceActor:primaryByRole.get(entry.role)??firstPrimary, ...(subVoiceActors.length ? {subVoiceActors} : {})};
-    }).filter(c => c.voiceActor || c.subVoiceActors?.length).slice(0, MAX_CAST_POOL);
+    }).filter(c => all || c.voiceActor || c.subVoiceActors?.length).slice(0, all ? undefined : MAX_CAST_POOL);
 }

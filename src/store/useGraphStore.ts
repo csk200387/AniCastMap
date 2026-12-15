@@ -12,6 +12,9 @@ import { franchiseMemberIds } from '../types/contract';
 import type {
   AnimeRecord,
   AnimeSummary,
+  CastEntry,
+  PinnedCast,
+  RestoreProgress,
   GraphOptions,
   DisplayLocale,
   GenesisSpeed,
@@ -51,10 +54,16 @@ export interface GraphStore {
   instantGenesis: boolean;
   /** True while a restored session still waits for cast pools to hydrate (graph restore pending, Generate disabled). */
   restoring: boolean;
+  /** Live progress of the full-screen restore (lib/session); null when no restore loader is showing. Display only. */
+  restoreProgress: RestoreProgress | null;
   /** The last write to localStorage failed (quota / blocked site data). The drawer says so and points to the backup link. */
   saveFailed: boolean;
   /** "초기화" just cleared this many anime; one "되돌리기" (lib/session `undoReset`) brings them back. Null otherwise. */
   lastCleared: { count: number } | null;
+  /** Characters added to the map by hand from the anime inspector (session-only). Flags only — `lib/rebuildGraph.pinCastEntry` also rebuilds. */
+  pinnedCastByAnime: PinnedCast;
+  pinCast: (animeId: number, entry: CastEntry) => void;
+  unpinCast: (animeId: number, characterId: number) => void;
 
   /* graph */
   graph: GraphData | null;
@@ -184,7 +193,8 @@ export const useGraphStore = create<GraphStore>()((set, get) => ({
       const addErrors = new Map(s.addErrors);
       addingAnimeIds.delete(animeId);
       addErrors.delete(animeId);
-      return { watchedAnime, anchorAnimeId, addingAnimeIds, addErrors,
+      const { [animeId]: _dropped, ...pinnedCastByAnime } = s.pinnedCastByAnime;
+      return { watchedAnime, anchorAnimeId, addingAnimeIds, addErrors, pinnedCastByAnime,
         additionNotice: s.additionNotice?.record.id === animeId ? null : s.additionNotice };
     }),
   setAnchor: (animeId) => set({ anchorAnimeId: animeId }),
@@ -194,9 +204,28 @@ export const useGraphStore = create<GraphStore>()((set, get) => ({
       if (i < 0) return s;
       const watchedAnime = s.watchedAnime.slice();
       watchedAnime[i] = record;
-      return { watchedAnime, anchorAnimeId: s.anchorAnimeId === oldId ? record.id : s.anchorAnimeId };
+      // A canonical id change (shallow record → franchise root) carries that title's pins along.
+      const { [oldId]: pins, ...rest } = s.pinnedCastByAnime;
+      const pinnedCastByAnime = record.id !== oldId && pins ? { ...rest, [record.id]: pins } : s.pinnedCastByAnime;
+      return { watchedAnime, pinnedCastByAnime, anchorAnimeId: s.anchorAnimeId === oldId ? record.id : s.anchorAnimeId };
+    }),
+  pinnedCastByAnime: {},
+  pinCast: (animeId, entry) =>
+    set((s) => {
+      const list = s.pinnedCastByAnime[animeId] ?? [];
+      if (list.some((e) => e.character.id === entry.character.id)) return s;
+      return { pinnedCastByAnime: { ...s.pinnedCastByAnime, [animeId]: [...list, entry] } };
+    }),
+  unpinCast: (animeId, characterId) =>
+    set((s) => {
+      const list = s.pinnedCastByAnime[animeId];
+      if (!list?.some((e) => e.character.id === characterId)) return s;
+      const { [animeId]: _old, ...rest } = s.pinnedCastByAnime;
+      const kept = list.filter((e) => e.character.id !== characterId);
+      return { pinnedCastByAnime: kept.length ? { ...rest, [animeId]: kept } : rest };
     }),
   restoring: false,
+  restoreProgress: null,
   saveFailed: false,
   lastCleared: null,
   instantGenesis: false,

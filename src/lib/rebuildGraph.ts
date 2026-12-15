@@ -1,6 +1,6 @@
 import { buildGraph } from '../engine/graphBuilder';
 import { useGraphStore } from '../store/useGraphStore';
-import { franchiseMemberIds, type AnimeRecord, type GraphOptions } from '../types/contract';
+import { franchiseMemberIds, type AnimeRecord, type CastEntry, type GraphOptions } from '../types/contract';
 
 export const currentGraphOptions = (): GraphOptions => {
   const { showSupportingRoles, includeSubVoiceActors, bridgesOnly } = useGraphStore.getState();
@@ -25,7 +25,21 @@ export function rebuildGraph({ extend = false, fromGraph = false }: { extend?: b
     anchor = records.some((a) => a.id === anchorAnimeId) ? anchorAnimeId : (records.some((a) => a.id === graph.anchorAnimeId) ? graph.anchorAnimeId : records[0]!.id);
   }
   if (anchor === null || !records.some((a) => a.id === anchor)) return;
-  setGraph(buildGraph(records, anchor, extend ? graph : null, currentGraphOptions(), extend ? selectedNodeId : null));
+  setGraph(buildGraph(records, anchor, extend ? graph : null, currentGraphOptions(), extend ? selectedNodeId : null, s.pinnedCastByAnime));
+}
+
+/** Inspector "+" / "−": pin or unpin one character, then ripple it into (or out of) the map in place. */
+export function pinCastEntry(animeId: number, entry: CastEntry): void {
+  useGraphStore.getState().pinCast(animeId, entry);
+  refreshPinned();
+}
+export function unpinCastEntry(animeId: number, characterId: number): void {
+  useGraphStore.getState().unpinCast(animeId, characterId);
+  refreshPinned();
+}
+function refreshPinned(): void {
+  const s = useGraphStore.getState();
+  if (s.graph) rebuildGraph({ extend: true, fromGraph: !s.liveUpdate });
 }
 
 /** Apply pending watched-list changes to the existing graph without resetting the camera. */
