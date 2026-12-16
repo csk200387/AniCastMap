@@ -12,7 +12,7 @@ import {
 } from '../../types/contract';
 import { selectCanGenerate, selectHasPendingGraphChanges, useGraphStore } from '../../store/useGraphStore';
 import { addAnimeToWatched, removeWatchedAnime } from '../../lib/addAnime';
-import { hoverIntent, prefetchAnime } from '../../lib/prefetch';
+import { cancelHotPrefetch, hoverIntent, prefetchAnimePreview } from '../../lib/prefetch';
 import { applyPendingGraphChanges, rebuildGraph } from '../../lib/rebuildGraph';
 import { normalizeKey } from '../../services/localize';
 import { roleLabel, useT } from '../../i18n/ui';
@@ -199,6 +199,7 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
                 const lead = film.find((e) => e.anime.id === g.animeId && e.role === g.role) ?? film.find((e) => e.anime.id === g.animeId)!;
                 const chars = g.characters.map((c) => pickName(c.name, locale)).join(' / ');
                 const toggle = () => {
+                  cancelHotPrefetch();
                   if (owner !== undefined) removeWatchedAnime(owner);
                   else void addAnimeToWatched(dataSource, anime, { seed: { character: lead.character, role: lead.role, voiceActor: va } });
                 };
@@ -206,7 +207,7 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
                   <li
                     key={g.animeId}
                     className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-white/8 bg-white/[0.03] p-2 pl-3"
-                    {...hoverIntent(() => prefetchAnime(dataSource, anime.id))}
+                    {...hoverIntent(() => prefetchAnimePreview(dataSource, anime.id))}
                   >
                     <span className="absolute top-2 bottom-2 left-1.5 w-[2px] rounded-full" style={{ background: anime.color }} aria-hidden="true" />
                     <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-md border border-white/12">

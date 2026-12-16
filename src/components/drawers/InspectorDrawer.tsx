@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, ArrowUpRight, Check, Crown, Loader2, Plus, RotateCw, Search, X } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Check, Crown, Flag, Loader2, Pencil, Plus, RotateCw, Search, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   animeNodeId,
@@ -26,12 +26,18 @@ import {
 import { useGraphStore, watchedMemberIds } from '../../store/useGraphStore';
 import { addAnimeToWatched, removeWatchedAnime } from '../../lib/addAnime';
 import { pinCastEntry, unpinCastEntry } from '../../lib/rebuildGraph';
-import { hoverIntent, prefetchAnime } from '../../lib/prefetch';
+import { cancelHotPrefetch, hoverIntent, prefetchAnimePreview } from '../../lib/prefetch';
 import { animeMeta, roleLabel, useT } from '../../i18n/ui';
+import { hasCharacterKoreanOverride } from '../../services/localize';
 import { RecommendToggle } from '../hud/RecommendToggle';
 import { Avatar } from '../nodes/Avatar';
 import { SubBadge } from '../nodes/SubBadge';
 import { animeColor, cx, distinctAnimeIds, type AnimeLookup } from '../nodes/nodeTheme';
+import {
+  CharacterNameReportModal,
+  DevCharacterNameEditor,
+  type CharacterNameReportTarget,
+} from './CharacterNameModals';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 340, damping: 32 } as const;
 const MAX_FILMOGRAPHY = 24;
@@ -288,6 +294,9 @@ function VoiceActorInspector({
   const liveUpdate = useGraphStore((s) => s.liveUpdate);
   const openAnimePreview = useGraphStore((s) => s.openAnimePreview);
   const addingIds = useGraphStore((s) => s.addingAnimeIds);
+  useGraphStore((s) => s.nameRevision);
+  const [editingAnimeId, setEditingAnimeId] = useState<number | null>(null);
+  const [reportTarget, setReportTarget] = useState<CharacterNameReportTarget | null>(null);
   const { voiceActor, roles, degree } = node;
   const primaryColor = animeColor(animeById, roles[0]?.animeId);
   const isBridge = degree >= 2;
@@ -371,47 +380,89 @@ function VoiceActorInspector({
               const animeTitle = g.anime ? pickTitle(g.anime.title, locale) : `#${g.animeId}`;
               const lead = g.characters[0];
               const inGraph = animeById?.has(g.animeId) ?? false;
+              const isEditing = import.meta.env.DEV && editingAnimeId === g.animeId;
+              const smallIconBtn = cx(
+                'flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/10 hover:text-white',
+                isPhone ? 'h-11 w-11' : 'h-7 w-7',
+                FOCUS_RING,
+              );
               return (
                 <div
                   key={g.animeId}
                   style={{ '--row-color': color } as React.CSSProperties}
-                  className={cx('sc-row flex items-center gap-1.5 rounded-md py-1.5 pl-3', isPhone && 'min-h-[60px]')}
+                  className={cx('sc-row flex flex-col gap-1 rounded-md py-1.5 pl-3', isPhone && 'min-h-[60px]')}
                 >
-                  <button
-                    type="button"
-                    disabled={!inGraph}
-                    onClick={() => inGraph && onFocusAnime(g.animeId)}
-                    className={cx(
-                      'flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 text-left',
-                      inGraph ? 'cursor-pointer' : 'cursor-default',
-                      FOCUS_RING,
-                    )}
-                  >
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/12">
-                      {lead && <Avatar loading="lazy" src={lead.image} name={lead.name.full} color={color} alt={pickName(lead.name, locale)} />}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[12.5px] font-medium text-white">{joinNames(g.characters, locale)}</span>
-                        <span className={cx('sc-role shrink-0', `sc-role--${g.role.toLowerCase()}`)}>{roleLabel(t, g.role)}</span>
-                        {g.sub && <SubBadge sub={g.sub} className="shrink-0" />}
+                  <div className="flex w-full items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={!inGraph}
+                      onClick={() => inGraph && onFocusAnime(g.animeId)}
+                      className={cx(
+                        'flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 text-left',
+                        inGraph ? 'cursor-pointer' : 'cursor-default',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/12">
+                        {lead && <Avatar loading="lazy" src={lead.image} name={lead.name.full} color={color} alt={pickName(lead.name, locale)} />}
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-zinc-500">{animeTitle}</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeWatchedAnime(g.animeId)}
-                    aria-label={`${animeTitle} · ${t.remove}`}
-                    title={t.remove}
-                    className={cx(
-                      'flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/10 hover:text-white',
-                      isPhone ? 'h-11 w-11' : 'h-7 w-7',
-                      FOCUS_RING,
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[12.5px] font-medium text-white">{joinNames(g.characters, locale)}</span>
+                          <span className={cx('sc-role shrink-0', `sc-role--${g.role.toLowerCase()}`)}>{roleLabel(t, g.role)}</span>
+                          {g.sub && <SubBadge sub={g.sub} className="shrink-0" />}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-zinc-500">{animeTitle}</div>
+                      </div>
+                    </button>
+                    {locale === 'ko' && g.characters.length > 0 && (
+                      <>
+                        {import.meta.env.DEV && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingAnimeId((cur) => (cur === g.animeId ? null : g.animeId))}
+                            aria-label={t.nameEdit}
+                            title={t.nameEdit}
+                            className={cx(smallIconBtn, isEditing && 'bg-white/10 text-[#7cf3ff]')}
+                          >
+                            <Pencil size={isPhone ? 14 : 12} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportTarget({
+                              characters: g.characters,
+                              animeId: g.animeId,
+                              animeTitle,
+                              animeColor: color,
+                            })
+                          }
+                          aria-label={t.nameReport}
+                          title={t.nameReport}
+                          className={smallIconBtn}
+                        >
+                          <Flag size={isPhone ? 14 : 12} aria-hidden="true" />
+                        </button>
+                      </>
                     )}
-                  >
-                    <X size={isPhone ? 15 : 13} aria-hidden="true" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => removeWatchedAnime(g.animeId)}
+                      aria-label={`${animeTitle} · ${t.remove}`}
+                      title={t.remove}
+                      className={smallIconBtn}
+                    >
+                      <X size={isPhone ? 15 : 13} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {isEditing && (
+                    <DevCharacterNameEditor
+                      characters={g.characters}
+                      isPhone={isPhone}
+                      onClose={() => setEditingAnimeId(null)}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -469,20 +520,25 @@ function VoiceActorInspector({
                 const title = pickTitle(anime.title, locale);
                 const adding = addingIds.has(anime.id);
                 const lead = filmography.find((e) => e.anime.id === g.animeId && e.role === g.role) ?? filmography.find((e) => e.anime.id === g.animeId);
-                const onAdd = () =>
+                const onAdd = () => {
+                  cancelHotPrefetch();
                   void addAnimeToWatched(dataSource, anime, {
                     seed: lead && { character: lead.character, role: lead.role, voiceActor },
                   });
+                };
                 return (
                   <div
                     key={g.animeId}
                     style={{ "--row-color": anime.color } as React.CSSProperties}
                     className={cx("sc-row flex items-center gap-2 rounded-md py-1.5 pr-1 pl-3", isPhone && "min-h-[64px]")}
-                    {...(isPhone ? {} : hoverIntent(() => prefetchAnime(dataSource, anime.id)))}
+                    {...(isPhone ? {} : hoverIntent(() => prefetchAnimePreview(dataSource, anime.id)))}
                   >
                     <button
                       type="button"
-                      onClick={() => openAnimePreview(anime)}
+                      onClick={() => {
+                        cancelHotPrefetch();
+                        openAnimePreview(anime);
+                      }}
                       className={cx("flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md py-0.5 text-left", FOCUS_RING)}
                     >
                       <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-md border border-white/12">
@@ -518,6 +574,7 @@ function VoiceActorInspector({
           )}
         </section>
       </div>
+      <CharacterNameReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </>
   );
 }
@@ -568,6 +625,9 @@ function AnimeInspector({
   const animeById = useGraphStore((s) => s.graph?.animeById);
   const record = useGraphStore((s) => s.watchedAnime.find((a) => a.id === node.anime.id));
   const pins = useGraphStore((s) => s.pinnedCastByAnime[node.anime.id]);
+  const nameRevision = useGraphStore((s) => s.nameRevision);
+  const [editingCharId, setEditingCharId] = useState<number | null>(null);
+  const [reportTarget, setReportTarget] = useState<CharacterNameReportTarget | null>(null);
   const { anime, isAnchor } = node;
   const title = pickTitle(anime.title, locale);
   const secondary = locale === 'ja' ? (anime.title.english ?? anime.title.romaji) : anime.title.native;
@@ -626,7 +686,7 @@ function AnimeInspector({
     for (const e of cast) c[e.role]++;
     return c;
   }, [cast]);
-  const haystacks = useMemo(() => new Map(cast.map((e) => [e.character.id, castHaystack(e)])), [cast]);
+  const haystacks = useMemo(() => new Map(cast.map((e) => [e.character.id, castHaystack(e)])), [cast, nameRevision]);
   const needle = searchKey(query);
   const shown = useMemo(
     () => cast.filter((e) => (filter === 'ALL' || e.role === filter) && (!needle || haystacks.get(e.character.id)!.includes(needle))),
@@ -802,6 +862,20 @@ function AnimeInspector({
               locale={locale}
               isPhone={isPhone}
               onSelectVA={onSelectVA}
+              editing={import.meta.env.DEV && editingCharId === entry.character.id}
+              onToggleEdit={
+                import.meta.env.DEV
+                  ? () => setEditingCharId((cur) => (cur === entry.character.id ? null : entry.character.id))
+                  : undefined
+              }
+              onReport={() =>
+                setReportTarget({
+                  characters: [entry.character],
+                  animeId: anime.id,
+                  animeTitle: title,
+                  animeColor: anime.color,
+                })
+              }
             />
           ))
         )}
@@ -819,6 +893,7 @@ function AnimeInspector({
           </button>
         )}
       </div>
+      <CharacterNameReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </>
   );
 
@@ -846,10 +921,13 @@ interface CastRowProps {
   locale: DisplayLocale;
   isPhone: boolean;
   onSelectVA: (vaNodeId: string) => void;
+  editing?: boolean;
+  onToggleEdit?: () => void;
+  onReport?: () => void;
 }
 
 /** One character of the full cast: on the map → selects its VA node; off the map → "+" adds it. */
-function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelectVA }: CastRowProps) {
+function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelectVA, editing = false, onToggleEdit, onReport }: CastRowProps) {
   const t = useT();
   // Graph nodes are voice-actor based: a character without a primary JP voice can still ride its sub voice.
   const sub = entry.voiceActor ? undefined : entry.subVoiceActors?.[0];
@@ -858,9 +936,15 @@ function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelec
   const vaName = voice ? pickName(voice.name, locale) : t.castNoVa;
   const isBridge = (va?.degree ?? 0) >= 2;
   const others = va ? distinctAnimeIds(va.roles).filter((id) => id !== anime.id) : [];
+  const overridden = import.meta.env.DEV && locale === 'ko' && hasCharacterKoreanOverride(entry.character.id);
   const iconButton = cx(
     'flex shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors',
     isPhone ? 'h-11 w-11' : 'h-8 w-8',
+    FOCUS_RING,
+  );
+  const subtleIconButton = cx(
+    'flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/10 hover:text-white',
+    isPhone ? 'h-11 w-11' : 'h-7 w-7',
     FOCUS_RING,
   );
   return (
@@ -868,7 +952,7 @@ function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelec
       style={va ? ({ '--row-color': anime.color } as React.CSSProperties) : undefined}
       className={cx('sc-row flex flex-col gap-1.5 rounded-md py-2 pr-1 pl-3', isPhone && 'min-h-[60px]')}
     >
-      <div className="flex w-full items-center gap-2">
+      <div className="flex w-full items-center gap-1.5">
         <button
           type="button"
           disabled={!va}
@@ -887,6 +971,11 @@ function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelec
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-semibold text-white">{charName}</span>
+              {overridden && (
+                <span className="shrink-0 rounded bg-[#7cf3ff]/15 px-1 py-0.5 text-[9.5px] font-medium text-[#7cf3ff]">
+                  {t.nameOverridden}
+                </span>
+              )}
               <span className={cx('sc-role shrink-0', `sc-role--${entry.role.toLowerCase()}`)}>{roleLabel(t, entry.role)}</span>
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
@@ -901,6 +990,32 @@ function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelec
             )}
           </div>
         </button>
+        {locale === 'ko' && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            {import.meta.env.DEV && onToggleEdit && (
+              <button
+                type="button"
+                onClick={onToggleEdit}
+                aria-label={`${t.nameEdit}: ${charName}`}
+                title={t.nameEdit}
+                className={cx(subtleIconButton, editing && 'bg-white/10 text-[#7cf3ff]')}
+              >
+                <Pencil size={isPhone ? 14 : 12} aria-hidden="true" />
+              </button>
+            )}
+            {onReport && (
+              <button
+                type="button"
+                onClick={onReport}
+                aria-label={`${t.nameReport}: ${charName}`}
+                title={t.nameReport}
+                className={subtleIconButton}
+              >
+                <Flag size={isPhone ? 14 : 12} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
         {va
           ? pinned && (
               <button
@@ -925,6 +1040,10 @@ function CastRow({ entry, anime, va, pinned, animeById, locale, isPhone, onSelec
               </button>
             )}
       </div>
+
+      {editing && onToggleEdit && (
+        <DevCharacterNameEditor characters={[entry.character]} isPhone={isPhone} onClose={onToggleEdit} />
+      )}
 
       {isBridge && others.length > 0 && (
         <div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 pl-[82px]">

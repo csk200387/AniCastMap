@@ -5,6 +5,7 @@ import { createForceEngine, deckKeepOut } from '../../engine/forceSimulation';
 import { bindCamera, createCamera } from '../../engine/camera';
 import { createRecommendationOverlay } from '../../engine/recommendationOverlay';
 import { createGenesis } from '../../engine/genesisSequencer';
+import { cancelHotPrefetch } from '../../lib/prefetch';
 import { createEdgeCanvas } from './EdgeCanvas';
 import { NodeLayer, positionNode } from './NodeLayer';
 import type { NodeInteraction } from './NodeLayer';
@@ -78,8 +79,10 @@ export function GraphStage({ renderNode }: GraphStageProps) {
     const stopTracking = () => { wake(); genesis?.stopTracking(); camera.cancel(); };
     const tap = (node: StageNode | undefined) => {
       const state = useGraphStore.getState();
-      if (node?.kind === 'RECOMMENDATION') state.openAnimePreview(node.anime);
-      else state.selectNode(node && state.selectedNodeId !== node.id ? node.id : null);
+      if (node?.kind === 'RECOMMENDATION') {
+        cancelHotPrefetch();
+        state.openAnimePreview(node.anime);
+      } else state.selectNode(node && state.selectedNodeId !== node.id ? node.id : null);
     };
     const unbind = bindCamera(stage, camera, stopTracking, event => {
       const id = (event.target as Element).closest('[data-node-id]')?.getAttribute('data-node-id');

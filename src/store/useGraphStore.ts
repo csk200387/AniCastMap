@@ -139,6 +139,9 @@ export interface GraphStore {
   setViewMode: (mode: ViewMode) => void;
   locale: DisplayLocale;
   setLocale: (locale: DisplayLocale) => void;
+  /** Bumped after local dev character-name overrides so memoized nodes/inspector repaint in place. */
+  nameRevision: number;
+  bumpNameRevision: () => void;
   leftDrawerOpen: boolean;
   setLeftDrawerOpen: (open: boolean) => void;
 
@@ -323,6 +326,8 @@ export const useGraphStore = create<GraphStore>()((set, get) => ({
   },
   locale: 'ko',
   setLocale: (locale) => set({ locale }),
+  nameRevision: 0,
+  bumpNameRevision: () => set((s) => ({ nameRevision: s.nameRevision + 1 })),
   leftDrawerOpen: true,
   setLeftDrawerOpen: (open) => set({ leftDrawerOpen: open }),
 

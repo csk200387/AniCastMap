@@ -15,7 +15,7 @@ import {
 import { MIN_WATCHED, selectCanGenerate, selectHasPendingGraphChanges, useGraphStore } from '../../store/useGraphStore';
 import { applyPendingGraphChanges, rebuildGraph, setLiveUpdateMode } from '../../lib/rebuildGraph';
 import { addAnimeToWatched, removeWatchedAnime } from '../../lib/addAnime';
-import { hoverIntent, prefetchAnime, prefetchFilmography } from '../../lib/prefetch';
+import { cancelHotPrefetch, hoverIntent, prefetchAnimePreview, prefetchFilmography } from '../../lib/prefetch';
 import { backupLink, resetWatchedList, undoReset } from '../../lib/session';
 import { animeMeta, useT } from '../../i18n/ui';
 import { Switch } from '../hud/Switch';
@@ -154,6 +154,7 @@ export function WatchedListPanel({
 
   const actionLabel = animeById && liveUpdate ? t.recAddToGraph : t.addToWatched;
   const handleAdd = (item: AnimeSummary) => {
+    cancelHotPrefetch();
     void addAnimeToWatched(dataSource, item);
   };
 
@@ -375,12 +376,15 @@ export function WatchedListPanel({
                   <li
                     key={item.id}
                     className="flex items-center gap-1 rounded-lg hover:bg-white/[0.04]"
-                    {...hoverIntent(() => prefetchAnime(dataSource, item.id))}
+                    {...hoverIntent(() => prefetchAnimePreview(dataSource, item.id))}
                   >
                     {/* Row body → preview modal */}
                     <button
                       type="button"
-                      onClick={() => openAnimePreview(item)}
+                      onClick={() => {
+                        cancelHotPrefetch();
+                        openAnimePreview(item);
+                      }}
                       title={title}
                       className={cx(
                         'flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left',

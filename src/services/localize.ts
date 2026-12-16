@@ -1,4 +1,5 @@
 import { ESTABLISHED_KOREAN_NAMES } from '../data/koreanNamesEstablished';
+import rawCharacterOverrides from '../data/koreanCharacterOverrides.json';
 import type { AnimeTitle, LocalizedName } from '../types/contract';
 import { KO_NAMES } from '../data/koreanNames';
 import { KO_TITLES } from '../data/koreanTitles';
@@ -231,9 +232,38 @@ void koreanNamesReady().then(() => {
   earlyNames.clear();
 }).catch(() => { namesLoaded = true; earlyNames.clear(); });
 const earlyContexts = new WeakMap<LocalizedName, { kind: KoreanNameKind; id?: number }>();
+const characterOverrides = new Map<number, string>();
+function loadCharacterOverrides(raw: Record<string, unknown>): void {
+  characterOverrides.clear();
+  for (const [k, v] of Object.entries(raw)) {
+    const id = Number(k);
+    if (Number.isSafeInteger(id) && id > 0 && typeof v === 'string' && v.trim()) {
+      characterOverrides.set(id, v.trim());
+    }
+  }
+}
+loadCharacterOverrides(rawCharacterOverrides as Record<string, unknown>);
+if (import.meta.hot) {
+  import.meta.hot.accept('../data/koreanCharacterOverrides.json', (mod) => {
+    if (mod?.default && typeof mod.default === 'object') {
+      loadCharacterOverrides(mod.default as Record<string, unknown>);
+    }
+  });
+}
+export function characterKoreanOverride(id?: number): string | undefined {
+  return id ? characterOverrides.get(id) : undefined;
+}
+export function hasCharacterKoreanOverride(id?: number): boolean {
+  return id ? characterOverrides.has(id) : false;
+}
+export function setCharacterKoreanOverride(id: number, ko: string | null): void {
+  const trimmed = ko?.trim() ?? '';
+  if (trimmed) characterOverrides.set(id, trimmed);
+  else characterOverrides.delete(id);
+}
 const establishedKoreanName = (kind: KoreanNameKind, id?: number) =>
   id ? (kind === 'character' ? ESTABLISHED_KOREAN_NAMES.characters : kind === 'voiceActor' ? ESTABLISHED_KOREAN_NAMES.voiceActors : {})[id] : undefined;
-function deriveKoName(name: LocalizedName, context?: { kind: KoreanNameKind; id?: number }): string {
+function deriveDefaultKoName(name: LocalizedName, context?: { kind: KoreanNameKind; id?: number }): string {
   const kind = context?.kind ?? 'voiceActor';
   // D12: established Korean usage, as written — the curated (hand-checked) name, then the 나무위키 document title.
   const established = curatedKoreanName(name, context) || establishedKoreanName(kind, context?.id) || namuwikiKoreanName(kind, context?.id);
@@ -241,6 +271,18 @@ function deriveKoName(name: LocalizedName, context?: { kind: KoreanNameKind; id?
   // No established usage: Wikidata label or the rule, in the D4 fan convention (fallback).
   const label = verifiedKoreanName(kind, context?.id) || cachedKoreanName({ kind, id: context?.id, native: name.native });
   return normalizeNameSeparators((label ? normalizeKoreanName(label, name) : koNameV2(name)) || name.native || '이름 미상');
+}
+export function defaultKoreanCharacterName(name: LocalizedName, id?: number): string {
+  return deriveDefaultKoName(name, { kind: 'character', id });
+}
+function deriveKoName(name: LocalizedName, context?: { kind: KoreanNameKind; id?: number }): string {
+  const kind = context?.kind ?? 'voiceActor';
+  // Priority 0: explicit character name overrides (local dev editor & automated name-report fixes).
+  if (kind === 'character') {
+    const override = characterKoreanOverride(context?.id);
+    if (override) return normalizeNameSeparators(override);
+  }
+  return deriveDefaultKoName(name, context);
 }
 export function ensureKoName(name: LocalizedName, context?: { kind: KoreanNameKind; id?: number }): LocalizedName {
   const result = { ...name, ko: deriveKoName(name, context) };

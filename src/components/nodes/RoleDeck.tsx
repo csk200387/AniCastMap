@@ -34,6 +34,7 @@ export interface RoleDeckProps {
  * satellites own the lower arc — and the name pill minimises it to a single strip.
  */
 export const RoleDeck = memo(function RoleDeck({ node, locale, animeById, show }: RoleDeckProps) {
+  useGraphStore((s) => s.nameRevision);
   const t = useT();
   const roles = node.roles;
   const n = roles.length;

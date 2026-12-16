@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { pickName, pickTitle, type DisplayLocale, type SpotlightState, type VoiceActorNode } from '../../types/contract';
+import { useGraphStore } from '../../store/useGraphStore';
 import { NodeAvatar } from './Avatar';
 import { RoleDeck } from './RoleDeck';
 import { SubBadge } from './SubBadge';
@@ -58,6 +59,7 @@ export const VoiceActorFace = memo(function VoiceActorFace({
   showNameLabels = false,
   activeAnimeId = null,
 }: VoiceActorFaceProps) {
+  useGraphStore((s) => s.nameRevision);
   const focus = spotlight === 'focus';
   const lit = focus || spotlight === 'linked';
 

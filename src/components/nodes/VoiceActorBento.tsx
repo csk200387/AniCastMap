@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeftRight } from 'lucide-react';
 import { pickName, type DisplayLocale, type VoiceActorNode } from '../../types/contract';
+import { useGraphStore } from '../../store/useGraphStore';
 import { AnimePill } from './AnimePill';
 import { NodeAvatar } from './Avatar';
 import { SubBadge } from './SubBadge';
@@ -23,6 +24,7 @@ const CYCLE_MS = 2200;
  * and clickable anime pills. Fixed size (no reflow while the shell springs open).
  */
 export const VoiceActorBento = memo(function VoiceActorBento({ node, locale, animeById, activeAnimeId = null }: VoiceActorBentoProps) {
+  useGraphStore((s) => s.nameRevision);
   const t = useT();
   const orderedRoles = useMemo(() => {
     if (activeAnimeId === null) return node.roles;

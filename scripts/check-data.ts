@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { KO_NAMES } from '../src/data/koreanNames';
 import { KO_TITLES } from '../src/data/koreanTitles';
 import { PRESET_ANIME } from '../src/data/presetAnime';
-import { chosung, ensureKoName, hangulToRomaji, isHangul, matchTier, normalizeKey, romajiToHangul, transliterateName, koNameV2, normalizeKoreanName, foldKo } from '../src/services/localize';
+import { characterKoreanOverride, chosung, ensureKoName, hangulToRomaji, isHangul, matchTier, normalizeKey, romajiToHangul, transliterateName, koNameV2, normalizeKoreanName, foldKo } from '../src/services/localize';
 import { anilistDataSource, instantAnimeSearch, searchIndexReady, isMainline, localAnimeHits, localSeiyuuSearch, loadFranchise, resolveRoots, wikidataBridge } from '../src/services/anilistClient';
 import { SEARCH_ROWS } from '../src/data/searchIndex';
 import { KO_TITLES_AUTO } from '../src/data/koreanTitlesAuto';
@@ -488,7 +488,7 @@ for (const [id,full,ko] of [
   [157116,'Chousou','쵸소'], [88412,'Juuzou Suzuya','스즈야 쥬조'],
   [133677,'Sajuna Inui','이누이 사쥬나'], [207937,'Shinju Inui','이누이 신쥬'],
   [157215,'Mei Mei','메이메이'], [274193,'Joka','조카'],
-] as const) assert.equal(ensureKoName({full,native:null},{kind:'character',id}).ko,ko,full);
+] as const) assert.equal(ensureKoName({full,native:null},{kind:'character',id}).ko,characterKoreanOverride(id)??ko,full);
 assert.equal(ensureKoName({full:'Jun Fukuyama',native:'福山潤'},{kind:'voiceActor',id:95086}).ko,'후쿠야마 쥰');
 assert.equal(ensureKoName({full:'Jouji Nakata',native:'中田譲治'},{kind:'voiceActor',id:95091}).ko,'나카타 조지');
 assert.equal(normalizeKoreanName('이노우에 마리나', {full:'Marina Inoue',native:'井上麻里奈'},true),'이노우에 마리나');
@@ -499,7 +499,8 @@ const curatedDisplays = [
   ...KO_SEIYUU.map(s=>[s.ko,ensureKoName(s,{kind:'voiceActor',id:s.id}).ko!] as const),
   ...Object.entries(KO_CHARACTERS).map(([id,ko])=>{
     const source = characterLabels.find(n=>n.ko===ko); assert(source,`Source metadata for ${id}`);
-    return [ko,ensureKoName({full:source.en,native:null},{kind:'character',id:Number(id)}).ko!] as const;
+    const expected = characterKoreanOverride(Number(id)) ?? ko;
+    return [expected,ensureKoName({full:source.en,native:null},{kind:'character',id:Number(id)}).ko!] as const;
   }),
 ];
 const curatedChanges = [...new Set(curatedDisplays.filter(([ko,display])=>ko!==display).map(([ko,display])=>`${ko} → ${display}`))].sort();
@@ -768,7 +769,7 @@ if(process.argv.includes('--live')){
  for(const {en,ko} of characterSource.find((s:{anilistId:number})=>s.anilistId===154587)!.names){
   const c=frieren.fullCastPool!.find(c=>c.character.name.full.toLowerCase()===en.toLowerCase());
   if(!c){console.log(`FRIEREN absent from current anime pool: ${en}`);continue;}
-  assert.equal(c.character.name.ko,ko,en);assert.equal(KO_CHARACTERS[c.character.id],ko,en);
+  assert.equal(c.character.name.ko,characterKoreanOverride(c.character.id)??ko,en);assert.equal(KO_CHARACTERS[c.character.id],ko,en);
  }
  let franchiseCalls=0;
  globalThis.fetch=async(input,init)=>{if(String(input).includes('graphql.anilist.co'))franchiseCalls++;return original(input,init);};

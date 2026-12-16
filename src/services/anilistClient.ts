@@ -9,7 +9,7 @@ import { PRESET_ANIME } from '../data/presetAnime';
 import { KO_TITLES } from '../data/koreanTitles';
 import { KO_TITLES_AUTO } from '../data/koreanTitlesAuto';
 import { normalizeAccent } from './accent';
-import { chosung, ensureKoName, hangulToRomaji, isHangul, koTitleFor, matchTier, normalizeKey, transliterateName } from './localize';
+import { characterKoreanOverride, chosung, ensureKoName, hangulToRomaji, isHangul, koTitleFor, matchTier, normalizeKey, transliterateName } from './localize';
 import { mergeFranchiseCast, roleOrder } from './franchise';
 import { selectVoiceCredits } from './voiceCredits';
 import { resolveKoreanNames, verifiedKoreanName, koreanNamesReady } from './koreanNameResolver';
@@ -48,7 +48,8 @@ const relationFields = `relations {edges {relationType node {id type format stat
 const mediaFields = `${summaryFields} ${relationFields}`;
 const cardFields = `id type format status isAdult popularity duration synonyms seasonYear startDate {year month day}
   title {romaji english native} coverImage {large color} relations {edges {relationType node {id}}}`;
-const castPage = (page: number) => `c${page}: characters(page:${page},sort:[ROLE,FAVOURITES_DESC,RELEVANCE],perPage:25){edges{role node{${personFields} favourites} voiceActorRoles(language:JAPANESE,sort:[RELEVANCE,ID]){roleNotes dubGroup voiceActor{${personFields}}}}}`;
+const castEdges = `edges{role node{${personFields} favourites} voiceActorRoles(language:JAPANESE,sort:[RELEVANCE,ID]){roleNotes dubGroup voiceActor{${personFields}}}}`;
+const castPage = (page: number) => `c${page}: characters(page:${page},sort:[ROLE,FAVOURITES_DESC,RELEVANCE],perPage:25){${castEdges}}`;
 const filters = 'type:ANIME,isAdult:false,status_in:[FINISHED,RELEASING],format_in:[TV,TV_SHORT,MOVIE,ONA]';
 const relationTypes = new Set(['PREQUEL', 'SEQUEL', 'PARENT']);
 const records = new Map<number, AnimeRecord>();
@@ -136,14 +137,14 @@ async function request<T>(query: string, variables: Record<string, string | numb
 }
 const rawMemo = memo<Media>('rawMemo'), animeMemo = memo<AnimeRecord>('animeMemo'), searchMemo = memo<AnimeSummary[]>('searchMemo'), filmMemo = memo<FilmographyEntry[]>('film50');
 const rootMemo = memo<number>('rootMemo'), bridgeMemo = memo<MediaSummary[]>('bridgeMemo'), castMemo = memo<Pick<Media, 'c1' | 'c2'>[]>('castBatch');
+const previewMemo = memo<AnimeRecord>('preview');
 let batch: BatchItem[] = [], scheduled = false;
 let lastStart = -Infinity;
 // All live calls, including generation scripts, leave at least `spacing` (≥750ms) between starts. A slot is claimed
 // only when a request actually starts, so an aborted waiter (stale keystroke, superseded prefetch) never delays the next.
 const transportMemo = memo<unknown>('graphql');
 let urgentWaiting = 0;
-/** `urgent` (typing in a search box) takes the next free slot ahead of background loads — franchise hydration,
- * prefetch — so a search never queues behind a dozen bulk requests. */
+/** Interactive requests take the next free slot ahead of franchise hydration and prefetch. */
 function pacedRequest<T>(query: string, variables: Record<string, string | number>, signal: AbortSignal, urgent = false): Promise<T> {
   return transportMemo(JSON.stringify([query, variables]), async transport => {
     const next = () => Math.max(lastStart + spacing, pausedUntil) - Date.now();
@@ -156,6 +157,7 @@ function pacedRequest<T>(query: string, variables: Record<string, string | numbe
         else break;
       }
     } finally { if (urgent) urgentWaiting--; }
+    checkAbort(transport);
     lastStart = Date.now();
     return request<T>(query, variables, transport, urgent);
   }, signal) as Promise<T>;
@@ -333,7 +335,7 @@ function collapse(media: readonly LinkedMedia[]): Map<number, AnimeSummary> {
   }
   return out;
 }
-/** Search rows carry six MAIN characters; the preview modal shows them while the full record loads. */
+/** Single-media previews from a hover or click, plus the six MAIN characters bundled with search rows. */
 const previews = new Map<number, AnimeRecord>();
 /** Synchronous Korean labels for a freshly parsed pool (curated → cached → transliterated; no Wikidata). */
 function localNames(pool: CastEntry[]): CastEntry[] {
@@ -344,8 +346,17 @@ function localNames(pool: CastEntry[]): CastEntry[] {
   }
   return pool;
 }
+function cachePreview(id: number, r: AnimeRecord): AnimeRecord {
+  if (previews.get(id) === r) return r;
+  if (r.fullCastPool) {
+    // Restore shared entries after JSON deserialization so both views use current Korean names.
+    r.cast = localNames(r.fullCastPool).slice(0, DISPLAY_CAST);
+  } else localNames(r.cast);
+  previews.set(id, r);
+  return r;
+}
 function rememberPreview(anime: AnimeSummary, m: SearchMedia): void {
-  if (records.has(anime.id) || !m.characters?.edges.length) return;
+  if (records.has(anime.id) || previews.has(anime.id) || !m.characters?.edges.length) return;
   const pool = localNames(record({ ...m, relations: undefined, c1: m.characters, c2: null }).fullCastPool!);
   previews.set(anime.id, { ...anime, cast: pool, fullCastPool: pool });
 }
@@ -494,7 +505,7 @@ export async function refineFilmographyNames(entries: readonly FilmographyEntry[
   const queries: KoreanNameQuery[] = [];
   for (const { anime, character: c } of entries) {
     if (!koTitleFor(anime.id, anime.title)) queries.push({ kind: 'anime', id: anime.id, native: anime.title.native, full: anime.title.romaji });
-    if (!curatedKoreanName(c.name, { kind: 'character', id: c.id }) && !verifiedKoreanName('character', c.id)) queries.push({ kind: 'character', id: c.id, native: c.name.native, full: c.name.full });
+    if (!characterKoreanOverride(c.id) && !curatedKoreanName(c.name, { kind: 'character', id: c.id }) && !verifiedKoreanName('character', c.id)) queries.push({ kind: 'character', id: c.id, native: c.name.native, full: c.name.full });
   }
   const { hits } = await resolveKoreanNames(queries, signal);
   if (signal?.aborted) return false;
@@ -514,9 +525,28 @@ export async function refineFilmographyNames(entries: readonly FilmographyEntry[
 export const FULL_CAST_PAGES_PER_REQUEST = 12;
 /** ponytail: 1000 characters per franchise member; raise if a long-runner's tail ever matters. */
 const FULL_CAST_MAX_PAGES = 40;
-const fullCastPage = (page: number) => `characters(page:${page},sort:[ROLE,FAVOURITES_DESC,RELEVANCE],perPage:25){pageInfo{hasNextPage} edges{role node{${personFields} favourites} voiceActorRoles(language:JAPANESE,sort:[RELEVANCE,ID]){roleNotes dubGroup voiceActor{${personFields}}}}}`;
+const fullCastPage = (page: number) => `characters(page:${page},sort:[ROLE,FAVOURITES_DESC,RELEVANCE],perPage:25){pageInfo{hasNextPage} ${castEdges}}`;
 type CastConnection = { pageInfo: { hasNextPage: boolean }; edges: CastEdge[] } | null;
 const fullCasts = new Map<number, CastEntry[]>();
+/** Refresh cached character names across full-cast and anime caches after a local dev override. */
+export function refreshFullCastCharacter(characterId: number): void {
+  const patch = (list: readonly CastEntry[] | undefined) => {
+    if (!list) return;
+    for (const entry of list) {
+      if (entry.character.id === characterId) {
+        entry.character.name = ensureKoName(entry.character.name, { kind: 'character', id: characterId });
+      }
+    }
+  };
+  for (const list of fullCasts.values()) patch(list);
+  const seen = new Set<AnimeRecord>();
+  for (const record of [...records.values(), ...previews.values()]) {
+    if (seen.has(record)) continue;
+    seen.add(record);
+    patch(record.cast);
+    patch(record.fullCastPool);
+  }
+}
 /**
  * Pages every franchise member in parallel aliases (round-robin share of the per-request page budget), stopping a
  * member at its first `hasNextPage: false`. Requests go through pacedRequest (rate budget, 429 back-off, transport
@@ -567,6 +597,22 @@ export const anilistDataSource: AnimeDataSource = {
       for (const member of loaded.franchise?.members.map(m=>m.id) ?? [loaded.id]) { records.set(member,shared); roots.set(member,shared.id); }
       return shared;
     }, signal);
+  },
+  async getAnimePreview(id, signal, opts) {
+    checkAbort(signal);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`Invalid anime id ${id}`);
+    const known = records.get(id) ?? previews.get(id);
+    if (known) return known;
+    const loaded = await previewMemo(String(id), async transport => {
+      const data = await pacedRequest<{ Media: Media | null }>(
+        `{Media(id:${id},type:ANIME){${summaryFields} c1: characters(page:1,perPage:12,sort:[ROLE,FAVOURITES_DESC,RELEVANCE]){${castEdges}}}}`,
+        {}, transport, opts?.urgent ?? false,
+      );
+      const m = data.Media;
+      if (!m) throw new Error(`Anime ${id} was not found`);
+      return record({ ...m, relations: undefined, c1: m.c1, c2: null });
+    }, signal);
+    return records.get(id) ?? cachePreview(id, loaded);
   },
   async searchAnime(query, signal, onPartial) {
     checkAbort(signal); const search = query.trim(); if (!normalizeKey(search)) return [];
@@ -625,7 +671,12 @@ export const anilistDataSource: AnimeDataSource = {
       throw error instanceof Error ? error : new Error('Anime search failed', { cause: error });
     }
   },
-  peekAnime(id) { return records.get(id) ?? previews.get(id); },
+  peekAnime(id) {
+    const known = records.get(id) ?? previews.get(id);
+    if (known) return known;
+    const saved = previewMemo.peek(String(id));
+    return saved ? cachePreview(id, saved) : undefined;
+  },
   getAnimeShallow,
   searchVoiceActors,
   peekVoiceActorFilmography(voiceActorId) { return filmMemo.peek(String(voiceActorId)); },

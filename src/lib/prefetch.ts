@@ -3,42 +3,94 @@ import { useGraphStore } from '../store/useGraphStore';
 import type { AnimeDataSource, StageNode, VoiceActorNode } from '../types/contract';
 
 /**
- * Background cache warming. ONE prefetch is in flight at a time, so a click never queues behind a burst of
- * speculative requests (AniList is paced at 750ms per start). Hover jobs are latest-wins; idle jobs (bridge VAs
- * after genesis) run only when the lane is empty and the browser is idle. Cached targets resolve instantly.
+ * Hover and idle warming share one abortable slot. A new hover or click releases it immediately.
  */
-type Job = () => Promise<unknown>;
-let hot: Job | null = null;
+type Job = (signal: AbortSignal) => Promise<unknown>;
+let activeHotController: AbortController | null = null;
 let cold: Job[] = [];
-let busy = false;
-let idleWait = false;
-
-const whenIdle = (fn: () => void) =>
-  typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200);
-
-function run(job: Job): void {
-  busy = true;
-  void job().catch(() => undefined).finally(() => { busy = false; pump(); });
-}
-function pump(): void {
-  if (busy) return;
-  if (hot) { const job = hot; hot = null; run(job); return; }
-  if (!cold.length || idleWait) return;
-  idleWait = true;
-  whenIdle(() => { idleWait = false; if (!busy && !hot && cold.length) run(cold.shift()!); else pump(); });
-}
-const hotJob = (job: Job) => { hot = job; pump(); };
-
-export const prefetchFilmography = (ds: AnimeDataSource, voiceActorId: number) =>
-  hotJob(() => ds.getVoiceActorFilmography(voiceActorId));
-export const prefetchAnime = (ds: AnimeDataSource, animeId: number) => hotJob(() => ds.getAnime(animeId));
-
+let cancelIdleWait: (() => void) | null = null;
 let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+function whenIdle(fn: () => void): () => void {
+  if (typeof requestIdleCallback === 'function' && typeof cancelIdleCallback === 'function') {
+    const id = requestIdleCallback(fn, { timeout: 2000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(fn, 200);
+  return () => clearTimeout(id);
+}
+
+async function run(job: Job): Promise<void> {
+  const controller = new AbortController();
+  activeHotController = controller;
+  try {
+    await job(controller.signal);
+  } catch { /* speculative requests may fail or be superseded */ }
+  finally {
+    if (activeHotController === controller) {
+      activeHotController = null;
+      pump();
+    }
+  }
+}
+
+function pump(): void {
+  if (activeHotController || hoverTimer !== undefined || !cold.length || cancelIdleWait || useGraphStore.getState().animePreview) return;
+  cancelIdleWait = whenIdle(() => {
+    cancelIdleWait = null;
+    const job = cold.shift();
+    if (job) void run(job);
+  });
+}
+
+export function cancelHotPrefetch(): void {
+  clearTimeout(hoverTimer);
+  hoverTimer = undefined;
+  cancelIdleWait?.();
+  cancelIdleWait = null;
+  const controller = activeHotController;
+  activeHotController = null;
+  controller?.abort();
+}
+
+function hotJob(job: Job): void {
+  cancelHotPrefetch();
+  void run(job);
+}
+
+export function prefetchFilmography(ds: AnimeDataSource, voiceActorId: number): void {
+  if (ds.peekVoiceActorFilmography?.(voiceActorId)) return;
+  hotJob((signal) => ds.getVoiceActorFilmography(voiceActorId, signal));
+}
+
+export const prefetchAnime = (ds: AnimeDataSource, animeId: number) => hotJob((signal) => ds.getAnime(animeId, signal));
+
+export function prefetchAnimePreview(ds: AnimeDataSource, animeId: number): void {
+  if (ds.peekAnime?.(animeId)) return;
+  hotJob((signal) => ds.getAnimePreview ? ds.getAnimePreview(animeId, signal) : ds.getAnime(animeId, signal));
+}
+
+function scheduleHover(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
+  cancelHotPrefetch();
+  hoverTimer = setTimeout(() => {
+    hoverTimer = undefined;
+    fn();
+    pump();
+  }, ms);
+  return hoverTimer;
+}
+
+function clearHover(): void {
+  clearTimeout(hoverTimer);
+  hoverTimer = undefined;
+  pump();
+}
+
 /** Pointer handlers that fire `fn` after the pointer rests `ms` on an element (one pointer → one shared timer). */
 export function hoverIntent(fn: () => void, ms = 80) {
   return {
-    onPointerEnter: () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(fn, ms); },
-    onPointerLeave: () => clearTimeout(hoverTimer),
+    onPointerEnter: () => scheduleHover(fn, ms),
+    onPointerLeave: clearHover,
   };
 }
 
@@ -46,21 +98,21 @@ const TOP_BRIDGES = 8;
 
 /**
  * Graph-level warming: a VA node rested on for 60ms prefetches its filmography (inspector + recommendations
- * then render from cache); a recommendation satellite rested on for 80ms prefetches its cast bundle ("+" adds
- * from cache). After genesis settles, the top bridge VAs' filmographies warm during idle time.
+ * then render from cache); a recommendation satellite rested on for 80ms prefetches its preview.
+ * After genesis settles, the top bridge VAs' filmographies warm during idle time.
  */
 export function useGraphPrefetch(ds: AnimeDataSource): void {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = useGraphStore.subscribe((s, prev) => {
       if (s.hoveredNodeId !== prev.hoveredNodeId) {
-        clearTimeout(timer);
+        if (timer !== undefined && timer === hoverTimer) clearHover();
         const id = s.hoveredNodeId;
         const node: StageNode | undefined = id
           ? (s.graph?.nodes.find((n) => n.id === id) ?? s.recommendations?.nodes.find((n) => n.id === id))
           : undefined;
-        if (node?.kind === 'VOICE_ACTOR') timer = setTimeout(() => prefetchFilmography(ds, node.voiceActor.id), 60);
-        else if (node?.kind === 'RECOMMENDATION') timer = setTimeout(() => prefetchAnime(ds, node.anime.id), 80);
+        if (node?.kind === 'VOICE_ACTOR') timer = scheduleHover(() => prefetchFilmography(ds, node.voiceActor.id), 60);
+        else if (node?.kind === 'RECOMMENDATION') timer = scheduleHover(() => prefetchAnimePreview(ds, node.anime.id), 80);
       }
       if (s.graph !== prev.graph) cold = [];
       if (s.genesis.status === 'done' && prev.genesis.status !== 'done' && s.graph) {
@@ -68,10 +120,13 @@ export function useGraphPrefetch(ds: AnimeDataSource): void {
           .filter((n): n is VoiceActorNode => n.kind === 'VOICE_ACTOR' && n.degree >= 2)
           .sort((a, b) => b.degree - a.degree)
           .slice(0, TOP_BRIDGES)
-          .map((n) => () => ds.getVoiceActorFilmography(n.voiceActor.id));
+          .map((n) => async (signal) => {
+            if (!ds.peekVoiceActorFilmography?.(n.voiceActor.id)) await ds.getVoiceActorFilmography(n.voiceActor.id, signal);
+          });
         pump();
       }
+      if (!s.animePreview && prev.animePreview) pump();
     });
-    return () => { clearTimeout(timer); unsubscribe(); cold = []; };
+    return () => { unsubscribe(); cold = []; cancelHotPrefetch(); };
   }, [ds]);
 }

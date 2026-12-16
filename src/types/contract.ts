@@ -251,8 +251,10 @@ export interface AnimeDataSource {
    * `onPartial` receives the fast AniList rows while a slower layer (Wikidata bridge) is still running.
    */
   searchAnime(query: string, signal?: AbortSignal, onPartial?: (rows: AnimeSummary[]) => void): Promise<AnimeSummary[]>;
-  /** Synchronous cache read: the full record if loaded, else a search-preview record (≤6 MAIN cast). No network. */
+  /** Synchronous cache read of a full record or a cached preview. No network. */
   peekAnime?(id: number): AnimeRecord | undefined;
+  /** Fast single-media metadata and up to 12 characters with local Korean names, without franchise traversal or blocking Wikidata. */
+  getAnimePreview?(id: number, signal?: AbortSignal, opts?: { urgent?: boolean }): Promise<AnimeRecord>;
   /** Synchronous cache read of a filmography (warm from hover/idle prefetch). No network. */
   peekVoiceActorFilmography?(voiceActorId: number): FilmographyEntry[] | undefined;
   /** Fast first frame for many ids at once (shared links): requested id → single-media record, batched. */

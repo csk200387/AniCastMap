@@ -15,6 +15,7 @@ import {
 } from '../../types/contract';
 import { useGraphStore } from '../../store/useGraphStore';
 import { addAnimeToWatched } from '../../lib/addAnime';
+import { cancelHotPrefetch } from '../../lib/prefetch';
 import { animeMeta, franchiseBadge, genreLabel, roleLabel, seasonLabel, useT } from '../../i18n/ui';
 import { Avatar } from '../nodes/Avatar';
 import { cx } from '../nodes/nodeTheme';
@@ -39,21 +40,34 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
   const adding = useGraphStore((s) => s.addingAnimeIds.has(summary.id));
   const addError = useGraphStore((s) => s.addErrors.get(summary.id));
 
-  // Loaded record, or the search row's six-MAIN preview: the cast shows in the first frame while the full one loads.
+  // Show a warmed cast in the first frame while the full record loads.
   const [record, setRecord] = useState<AnimeRecord | null>(() => dataSource.peekAnime?.(summary.id) ?? null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    cancelHotPrefetch();
     const controller = new AbortController();
+    const { signal } = controller;
+    const cached = dataSource.peekAnime?.(summary.id);
+    const requests: Promise<void>[] = [];
+    let fullLoaded = false;
     setFailed(false);
-    dataSource
-      .getAnime(summary.id, controller.signal)
-      .then((r) => !controller.signal.aborted && setRecord(r))
-      .catch((err) => {
-        if (!controller.signal.aborted && !(err instanceof DOMException && err.name === 'AbortError')) setFailed(true);
-      });
+    if (cached) setRecord((current) => current ?? cached);
+    if (dataSource.getAnimePreview) {
+      requests.push(dataSource.getAnimePreview(summary.id, signal, { urgent: true }).then((r) => {
+        if (!signal.aborted && !fullLoaded && r !== cached) setRecord(r);
+      }));
+    }
+    requests.push(dataSource.getAnime(summary.id, signal).then((r) => {
+      if (signal.aborted) return;
+      fullLoaded = true;
+      setRecord(r);
+    }));
+    void Promise.allSettled(requests).then((results) => {
+      if (!signal.aborted && !cached && results.every((result) => result.status === 'rejected')) setFailed(true);
+    });
     return () => controller.abort();
   }, [summary.id, dataSource, retry]);
 
@@ -168,7 +182,7 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
 
         <div className="sc-scroll min-h-0 flex-1 overflow-y-auto p-4">
           <h3 className="mb-2.5 text-[11.5px] font-semibold tracking-[-0.01em] text-zinc-400">{t.mainCast}</h3>
-          {failed ? (
+          {!record && failed ? (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-[12px] text-zinc-300">
               <span className="flex items-center gap-1.5">
                 <AlertCircle size={14} aria-hidden="true" />

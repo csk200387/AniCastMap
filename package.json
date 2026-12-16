@@ -10,7 +10,8 @@
     "capture:promo": "tsx scripts/capture-promo-images.ts",
     "preview": "vite preview",
     "build:search-index": "node --import tsx scripts/build-search-index.ts",
-    "build:korean-names": "node --import tsx scripts/build-korean-names.ts"
+    "build:korean-names": "node --import tsx scripts/build-korean-names.ts",
+    "override:character": "node --import tsx scripts/apply-character-override.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
