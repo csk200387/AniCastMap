@@ -1,88 +1,124 @@
-# AniCastMap · 애니성우맵 · アニキャストマップ
+<div align="center">
 
-**Live:** https://anicastmap.vercel.app
+# AniCastMap · 애니성우맵
 
-AniCastMap is an interactive web app that maps the **voice actors (seiyuu) shared between the anime you watch**. Pick your anime, mark a favorite, and watch an animated network grow: anime hubs, their characters, and the voice actors who bridge your shows.
+**시청한 애니메이션 간의 공통 성우를 시각화하는 인터랙티브 관계도 웹 애플리케이션**
 
-> 🇰🇷 내가 본 애니 사이에서 **겹치는 성우**를 한눈에 보여 주는 인터랙티브 관계도입니다. 로그인 없이 브라우저에서 바로 동작합니다.
-> 🇯🇵 視聴したアニメをつなぐ**共通の声優**を、インタラクティブな相関図で表示するウェブアプリです。
+[![Live App](https://img.shields.io/badge/Live-anicastmap.vercel.app-111827?style=for-the-badge&logo=vercel&logoColor=white)](https://anicastmap.vercel.app)
 
-## Features
+<br />
 
-- **Shared-voice-actor graph** — force-directed network of anime, characters and voice actors; actors who appear in 2+ of your anime are highlighted as bridges. Bridge detection scans a deep cast pool (up to 75 characters per series), so even a small supporting role is never dropped.
-- **Three views** — characters, voice actors, and detail cards (keys `1` `2` `3`). Hovering a voice actor in character view fans out every character they voice.
-- **Seasons merged automatically** — seasons, sequels and movies of one series become a single entry.
-- **Korean-aware search** — Hangul, initial-consonant (chosung), Japanese and English titles, with Korean alias and Wikidata lookups. Only mainline TV / movie / ONA titles are shown.
-- **Three display languages** — every title, character and voice actor name in Korean, Japanese or English (names come from a curated dictionary, Wikidata labels and kana-based transliteration, never from English spelling).
-- **Graph filters** — *Supporting roles* (default: main characters plus supporting roles voiced by a main-role actor from another watched anime) and *Childhood / sub voice actors* (flashback and alternate voices, badged).
-- **Main-role recommendations** — select a voice actor to see other anime where they play a lead; add one and it ripples into the graph.
-- **Anime preview** — cover, merged seasons, main characters and voice actors, and which of them are already in your graph.
-- **Remembers you** — your watched list, favorite anime, language, view mode, filters and the graph you had open are saved in your browser (`localStorage`, nothing is sent anywhere) and restored instantly on your next visit. New lists start empty. Select titles, save them to the list, then create the map. Later additions extend it in place. The 11-title example has its own temporary session.
-- **Works instantly** — curated preset anime load with no network; other titles use live [AniList](https://anilist.co) data.
+<img src="docs/images/hero-graph.png" alt="애니성우맵 전체 성우 관계도 화면" width="100%" />
 
-Keyboard: `1` `2` `3` view · `Space` pause physics · `R` replay · `F` fit view · `Esc` close.
+*선택한 애니메이션 작품들이 공통 성우를 중심으로 연결된 관계도 화면*
 
-## Tech stack
+</div>
 
-Vite · React 19 · TypeScript (strict) · Tailwind CSS 4 · Framer Motion · d3-force (physics) · HTML canvas for edges + a transform-synced DOM layer for nodes · Zustand.
+> 🇰🇷 시청한 애니메이션 사이에서 **공통으로 출연한 성우**를 인터랙티브 관계도로 시각화하는 웹 앱입니다. 로그인 없이 PC·모바일 브라우저에서 바로 동작합니다.
+>
+> 🇺🇸 An interactive web app that maps the **shared voice actors (seiyuu)** across the anime you watch.
+>
+> 🇯🇵 視聴したアニメをつなぐ**共通の声優**をインタラクティブな相関図で表示するウェブアプリです。
 
-## Local development
+---
 
-Requires Node.js 20+ (developed on Node 26).
+## 개요
 
-```bash
-npm install
-npm run dev          # http://localhost:5173
-npm run typecheck    # tsc --noEmit
-npm run build        # typecheck + production build into dist/
-npm run preview      # serve the production build
-```
+애니성우맵(AniCastMap)은 사용자가 선택한 애니메이션 목록을 바탕으로 여러 작품에 공통 출연한 성우(브릿지 성우)를 네트워크 그래프로 시각화합니다. 작품을 2편 이상 선택하고 기준이 되는 최애 작품을 지정하면, 작품·캐릭터·성우 간의 출연 관계가 물리 기반 레이아웃으로 자동 배치됩니다.
 
-### Verification scripts
+- **로그인 불필요** — 시청 목록, 최애 작품, 필터, 보기 설정은 브라우저(`localStorage`)에 자동 저장되며, 백업 링크를 통해 다른 기기나 브라우저로 복원할 수 있습니다.
+- **즉시 로딩 프리셋** — 인기 작품 11편은 별도 API 대기 없이 즉시 표시되며, 예시 지도를 통해 바로 탐색할 수 있습니다.
+- **다국어 표시 지원** — 모든 작품명·캐릭터명·성우명을 **한국어(KR) · 일본어(JP) · 영어(EN)** 중 선택한 언어로 전환해 표시합니다.
 
-```bash
-node --import tsx scripts/check-graph.ts          # graph builder: bridges, filters, carry/rebuild
-node --import tsx scripts/check-engine.ts         # physics, genesis, camera, recommendation overlay
-node --import tsx scripts/check-persistence.ts    # saved session: validation, storage failures, restore / hydrate / reset
-node --import tsx scripts/check-data.ts           # localisation, merging, search (offline)
-node --import tsx scripts/check-data.ts --live    # + live AniList / Wikidata checks
-```
+---
 
-### Data generation
+## 주요 기능
 
-```bash
-node scripts/fetch-presets.mjs      # regenerate src/data/presetAnime.ts from live AniList
-node scripts/ko-build-characters.mjs # regenerate src/data/koreanCharacters.ts (Korean character names by AniList id)
-node scripts/gen-og-image.mjs       # regenerate public/og-image.png + favicon.svg (macOS: uses Quick Look)
-```
+### 1. 공통 성우 탐색 및 주연작 추천
 
-## Project layout
+성우 노드를 선택하면 해당 성우가 시청 목록 내 작품에서 맡은 배역 카드가 펼쳐지며, 우측 상세 패널에서 **시청 목록 속 배역**과 **전체 필모그래피**를 확인할 수 있습니다.
 
-```
-src/types/      shared contract (records, graph model, engine handle)
-src/store/      Zustand store (curation, view, filters, recommendations) + debounced persistence
-src/services/   AniList client, franchise merging, search, Korean names, kana → Hangul, saved-session storage
-src/engine/     graph builder (two-pass bridge-first), BFS genesis, force simulation
-src/components/ canvas stage, nodes, HUD, drawers
-src/lib/        session boot / restore / reset, graph rebuild helpers
-src/i18n/       UI strings (ko / ja / en)
-src/data/       preset anime, Korean title / name dictionaries
-scripts/        verification and data-generation scripts
-public/         og-image.png, favicon.svg, robots.txt, sitemap.xml, llms.txt
-```
+- **주연작 추천 확장**: 선택한 성우가 주연을 맡은 다른 애니메이션을 그래프 위에 추천 노드로 표시하고, 클릭하여 목록에 바로 추가할 수 있습니다.
+- **보기 모드 및 필터**: `캐릭터` · `성우` · `상세` 세 가지 보기 모드와 `조연·단역 표시`, `유년기·서브 성우`, `브릿지만`, `이름표 표시` 필터를 지원합니다.
+- **전체 출연진 조회**: 작품 상세 패널에서 해당 작품의 전체 출연진(주연·조연·단역)을 검색하고, 원하는 캐릭터를 지도에 직접 추가할 수 있습니다.
 
-## Deployment
+<img src="docs/images/bridge-inspector.png" alt="공통 성우 선택 시 배역 카드 펼침과 상세 정보 패널" width="100%" />
 
-Deployed on Vercel. `vercel.json` sets the SPA fallback (static files such as `robots.txt`, `sitemap.xml`, `llms.txt` and `og-image.png` are served as-is) and long-lived caching for hashed assets.
+*코야스 타케히토 성우 선택 화면 — 진격의 거인(지크 예거), 주술회전(후시구로 토우지), 장송의 프리렌(크라프트) 간의 연결과 전체 필모그래피*
 
-## Data licence
+---
 
-The generated search index (`src/data/searchIndex.ts`, built by `scripts/build-search-index.ts`) is a derivative of
-[anime-offline-database](https://github.com/manami-project/anime-offline-database) by manami-project and is offered
-under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), including its
-share-alike terms: a publicly used adapted version of the index must also be offered under the ODbL. See
-[LICENSE-DATA](LICENSE-DATA). This does not change the licensing of the code.
+### 2. 다국어·초성 검색 및 시리즈 자동 통합
 
-## Data & credits
+작품은 **한글 · 초성(`ㅈㅅ`) · 약칭 · 일본어 · 영어**로 검색할 수 있으며, **성우 검색** 탭에서는 성우 이름으로 출연작을 조회해 시청 목록에 추가할 수 있습니다.
 
-Anime, character and voice actor data from the [AniList](https://anilist.co) GraphQL API. Korean labels additionally use [Wikidata](https://www.wikidata.org). Korean title search also uses [anime-offline-database](https://github.com/manami-project/anime-offline-database) by manami-project, made available under the [Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/). Character and cover images are loaded from AniList's CDN and belong to their respective rights holders.
+- **시즌·극장판 자동 통합**: 동일 시리즈의 후속 시즌, 극장판, 프리퀄을 하나의 작품으로 병합하여 시리즈 전체의 출연진을 통합 탐색합니다.
+- **깊은 출연진 풀 매칭**: 작품당 최대 75명의 출연진 풀을 기준으로 공통 성우를 탐색하여, 주연뿐 아니라 타 작품의 조연·단역으로 이어지는 연결까지 반영합니다.
+
+<img src="docs/images/search-and-list.png" alt="한글 초성 검색과 시즌 자동 통합 시청 목록 화면" width="100%" />
+
+*초성 검색(`ㅈㅅ`) 결과와 시즌 통합 정보 및 최애 작품이 표시된 시청 목록*
+
+---
+
+### 3. 인터랙티브 공유 및 요약 카드
+
+구성한 성우 지도는 **인터랙티브 공유 링크**로 전달할 수 있으며, 링크를 연 사용자는 동일한 관계도를 열람하거나 자신의 목록에 병합할 수 있습니다. 또한 시청 작품 수, 교집합 성우 수, 최애 애니메이션, **최다 중복 성우 TOP 4**를 정리한 요약 카드를 PNG 이미지로 저장하거나 클립보드에 복사할 수 있습니다.
+
+<img src="docs/images/share-card.png" alt="인터랙티브 링크 공유 및 최다 중복 성우 TOP 4 요약 카드" width="100%" />
+
+---
+
+### 4. 시청 목록 티어리스트
+
+성우 지도에 등록된 시청 목록을 바탕으로 **S · A · B · C · D · F · 안봄** 등급의 티어리스트를 구성할 수 있습니다. 드래그 앤 드롭, 탭, 키보드 단축키로 배치하고 제목을 편집한 뒤 이미지로 저장하거나 복사할 수 있습니다.
+
+<img src="docs/images/tier-list.png" alt="시청 목록 기반 애니 티어리스트 화면" width="100%" />
+
+---
+
+## 데이터 출처
+
+애니성우맵의 작품·캐릭터·성우 메타데이터와 한국어 표기는 아래의 공개 데이터베이스와 자체 검수 파이프라인을 조합해 구성됩니다.
+
+| 구분 | 출처 | 수집·활용 데이터 | 라이선스 / 비고 |
+| --- | --- | --- | --- |
+| **작품 · 출연진 · 이미지** | [AniList](https://anilist.co) (GraphQL API & CDN) | 애니메이션 메타데이터(제목·방영 연도·제작사·시리즈 관계), 캐릭터·성우 출연진(주연·조연·단역·유년기/서브 성우), 성우 필모그래피, 포스터 및 인물 이미지 | AniList 이용약관 준수 · 이미지는 CDN 직접 로드 |
+| **한국어 라벨 · 통용명** | [Wikidata](https://www.wikidata.org) (SPARQL API) | AniList ID 연동 한국어 라벨·별칭(`P8729` 작품 · `P11227` 성우 · `P11736` 캐릭터) 및 나무위키 표제어(`P8885`) | CC0 |
+| **한글 작품명 보강** | [한국어 위키백과](https://ko.wikipedia.org) | Wikidata에 한국어 라벨이 없는 인기 작품의 한국어 표제어(원제 교차 검증) | CC BY-SA |
+| **한글 검색 동의어** | [anime-offline-database](https://github.com/manami-project/anime-offline-database) (`manami-project`) | 인기 애니메이션 1,500+ 프랜차이즈 로컬 검색 색인 구축용 한글 동의어(synonyms) | ODbL 1.0 |
+| **자체 사전 · 음역 · 제보** | 자체 검수 사전 · 음역 규칙 · 사용자 오류 제보 | 주요 작품·성우·캐릭터 수동 검수 표기, 일본어 가나·로마자 기반 한글 음역, 앱 내 캐릭터 이름 오류 제보 반영 | 지속 업데이트 |
+
+### 데이터 구성 및 처리 방식
+
+1. **작품 및 출연진 조회 (AniList)**
+   - 인기 작품 11편은 초기 로딩 지연을 줄이기 위해 사전 빌드하여 내장하고, 그 외 작품과 전체 출연진·성우 필모그래피는 AniList GraphQL API에서 실시간으로 조회합니다.
+   - `PREQUEL` · `SEQUEL` · `PARENT` 관계를 탐색하여 본편 TV 시리즈, 극장판, ONA를 하나의 프랜차이즈 단위로 병합합니다.
+   - 모든 포스터·캐릭터·성우 이미지는 AniList CDN에서 직접 불러오며, 본 서비스에 별도로 저장하거나 재호스팅하지 않습니다.
+
+2. **한글 작품 검색 색인**
+   - AniList 인기 본편 작품을 기준으로 `Wikidata(P8729)`, `한국어 위키백과`, `anime-offline-database`의 한글 동의어, 자체 검수한 한글 제목·약칭 사전을 결합해 **1,500여 개 프랜차이즈의 로컬 검색 색인**을 사전에 구축했습니다.
+   - 색인에 포함된 작품은 입력과 동시에 한글·초성 검색 결과를 반환하며, 색인에 없는 작품은 AniList 실시간 검색으로 보완합니다.
+
+3. **한국어 캐릭터·성우 표기 우선순위**
+   - 기계 번역이나 영어 철자 기준 변환을 사용하지 않고, 아래 순서대로 한국어 통용 표기를 적용합니다.
+     1. 자체 검수 사전 및 오류 제보 반영 오버라이드
+     2. 나무위키 표제어 (`Wikidata P8885`)
+     3. Wikidata 한국어 라벨 (`P11227` 성우 4,400명+ · `P11736` 캐릭터 2,000명+, 미등록 항목은 런타임 보조 조회)
+     4. 일본어 가나·로마자 기반 규칙 음역
+   - 표기 오류가 있는 캐릭터 이름은 앱 내 **캐릭터 이름 오류 제보** 기능을 통해 접수할 수 있으며, 확인을 거쳐 전체 사용자에게 순차 반영됩니다.
+
+---
+
+## 데이터 라이선스 및 저작권
+
+- **검색 색인 라이선스 (ODbL 1.0)**: 포함된 검색 색인(`src/data/searchIndex.ts`)은 `manami-project`의 [anime-offline-database](https://github.com/manami-project/anime-offline-database)를 기반으로 가공한 파생 데이터베이스이며, [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/)에 따라 제공됩니다(동일조건변경허락 포함). 세부 내용은 [LICENSE-DATA](LICENSE-DATA)에 명시되어 있으며, 이는 소스 코드의 라이선스에 영향을 주지 않습니다.
+- **저작권 고지**: 애니성우맵은 비영리 개인 프로젝트입니다. 표시되는 모든 애니메이션 제목, 캐릭터, 포스터, 성우 이미지 등의 저작권 및 상표권은 각 제작사, 제작위원회 및 원 권리자에게 있습니다.
+
+---
+
+<div align="center">
+
+**[anicastmap.vercel.app](https://anicastmap.vercel.app)**
+
+</div>
