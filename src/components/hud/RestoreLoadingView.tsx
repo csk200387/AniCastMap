@@ -7,7 +7,7 @@ import { findLiveBridges, pickName, pickTitle, type AnimeRecord, type DisplayLoc
 import { Avatar } from '../nodes/Avatar';
 import { cx } from '../nodes/nodeTheme';
 
-const BRIDGE = '#7cf3ff';
+const BRIDGE = '#c8c3ba';
 /** Poster slots: two rows on either layout (6 / 8 columns). */
 const SLOTS = { phone: 12, desktop: 16 };
 const BRIDGE_ROWS = { phone: 3, desktop: 3 };
@@ -84,12 +84,12 @@ export function RestoreLoadingView() {
                 key={label}
                 aria-current={i === step ? 'step' : undefined}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] leading-tight transition-colors',
-                  i === step ? 'border-[#7cf3ff]/40 bg-[#7cf3ff]/[0.07] text-white' : i < step ? 'border-white/10 text-zinc-300' : 'border-white/[0.06] text-zinc-500',
+                  'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] leading-tight transition-colors',
+                  i === step ? 'bg-white/[0.07] text-[#f4f4f5]' : i < step ? 'text-[#a1a1aa]' : 'text-[#52525b]',
                 )}
               >
                 <span
-                  className={cx('grid size-4 shrink-0 place-items-center rounded-full font-mono text-[9.5px]', i === step ? 'text-[#090a0f]' : 'bg-white/10')}
+                  className={cx('grid size-4 shrink-0 place-items-center rounded-full font-mono text-[9.5px]', i === step ? 'text-[#0b0b0c]' : 'bg-white/[0.08]')}
                   style={i === step ? { background: BRIDGE } : undefined}
                   aria-hidden="true"
                 >
@@ -118,8 +118,7 @@ export function RestoreLoadingView() {
               className="h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none"
               style={{
                 width: `${Math.max(connecting ? 100 : pct, 3)}%`,
-                background: `linear-gradient(90deg, #4f7dff, ${BRIDGE})`,
-                boxShadow: '0 0 12px rgba(124, 243, 255, 0.45)',
+                background: BRIDGE,
               }}
             />
           </div>
@@ -202,10 +201,9 @@ function BridgeRow({ bridge, locale }: { bridge: LiveBridge; locale: DisplayLoca
       initial={{ opacity: 0, x: -8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={POP}
-      className="flex items-center gap-2.5 rounded-xl border px-2.5 py-1.5"
-      style={{ borderColor: 'rgba(124, 243, 255, 0.16)', background: 'rgba(124, 243, 255, 0.035)' }}
+      className="flex items-center gap-2.5 rounded-xl bg-white/[0.035] px-2.5 py-1.5"
     >
-      <div className="relative size-8 shrink-0 overflow-hidden rounded-full" style={{ boxShadow: `0 0 0 1px ${BRIDGE}80, 0 0 10px rgba(124, 243, 255, 0.25)` }}>
+      <div className="relative size-8 shrink-0 overflow-hidden rounded-full ring-1 ring-white/15">
         <Avatar src={va.image} name={va.name.full} color={credits[0]!.anime.color} alt={name} />
       </div>
       <div className="min-w-0 flex-1">

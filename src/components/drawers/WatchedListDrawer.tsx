@@ -1,7 +1,7 @@
 import { anilistDataSource, instantAnimeSearch, localSeiyuuSearch } from '../../services/anilistClient';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Crown, Link2, ListOrdered, Loader2, PanelLeftOpen, Plus, RotateCcw, Search, Share2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Link2, ListOrdered, Loader2, PanelLeftOpen, Plus, RotateCcw, Search, Share2, Star, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   animeNodeId,
@@ -23,13 +23,13 @@ import { Avatar } from '../nodes/Avatar';
 import { cx } from '../nodes/nodeTheme';
 
 const DRAWER_SPRING = { type: 'spring', stiffness: 340, damping: 32 } as const;
-const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50';
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40';
 
 function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError';
 }
 
-const sectionTitle = 'text-[11.5px] font-semibold tracking-[-0.01em] text-zinc-400';
+const sectionTitle = 'text-[11px] font-medium tracking-[0.01em] text-[#71717a]';
 
 export interface WatchedListPanelProps extends WatchedListDrawerProps {
   variant?: 'desktop' | 'phone';
@@ -65,6 +65,7 @@ export function WatchedListPanel({
   const liveUpdate = useGraphStore((s) => s.liveUpdate);
   const shared = useGraphStore((s) => s.isSharedView);
   const animeById = useGraphStore((s) => s.graph?.animeById);
+  const selectedNodeId = useGraphStore((s) => s.selectedNodeId);
   const addingIds = useGraphStore((s) => s.addingAnimeIds);
   const addErrors = useGraphStore((s) => s.addErrors);
   const saveFailed = useGraphStore((s) => s.saveFailed);
@@ -224,26 +225,27 @@ export function WatchedListPanel({
   return (
     <>
       {showHeader && (
-        <header className="flex shrink-0 items-center justify-between border-b border-white/8 px-4 py-3.5">
+        <header className="flex shrink-0 items-center justify-between px-5 pt-4 pb-3.5">
           <div className="min-w-0">
-            <h2 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-white">{t.appTitle}</h2>
-            <p className="mt-0.5 text-[11.5px] text-zinc-400">{t.drawerHint}</p>
+            <h2 className="truncate text-[15px] font-semibold tracking-[-0.025em] text-[#f4f4f5]">{t.appTitle}</h2>
+            <p className="mt-0.5 text-[11.5px] text-[#71717a]">{t.drawerHint}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {headerActions}
             {onCollapse && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.97 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={onCollapse}
                 aria-label={t.collapseDrawer}
+                title={t.collapseDrawer}
                 className={cx(
-                  'flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition-colors hover:border-white/25 hover:text-white',
+                  'flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#71717a] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]',
                   isPhone ? 'h-11 w-11' : 'h-7 w-7',
                   FOCUS_RING,
                 )}
               >
-                <ChevronLeft size={15} aria-hidden="true" />
+                <ChevronLeft size={16} strokeWidth={1.8} aria-hidden="true" />
               </motion.button>
             )}
           </div>
@@ -252,34 +254,44 @@ export function WatchedListPanel({
 
       <div
         className={cx(
-          'sc-scroll flex min-h-0 flex-1 flex-col px-4',
-          peekMode ? 'gap-2.5 overflow-hidden py-1.5' : 'gap-5 overflow-y-auto py-3.5',
+          'sc-scroll flex min-h-0 flex-1 flex-col px-5',
+          peekMode ? 'gap-2.5 overflow-hidden py-1.5' : 'gap-6 overflow-y-auto pt-1 pb-5',
         )}
       >
-        {/* Search */}
+        {/* Search: quiet editorial underline tabs + borderless recessed input */}
         <section aria-label={t.searchPlaceholder}>
           {!peekMode && (
-            <div className="mb-2 flex rounded-lg bg-black/30 p-0.5" role="group" aria-label={t.searchModeGroup}>
-              {(['anime', 'va'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={mode === m}
-                  onClick={() => setMode(m)}
-                  className={cx(
-                    'flex-1 cursor-pointer rounded-md font-medium whitespace-nowrap break-keep transition-colors',
-                    isPhone ? 'min-h-[44px] py-2 text-[12.5px]' : 'py-1 text-[11.5px]',
-                    FOCUS_RING,
-                    mode === m ? 'bg-white/90 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100',
-                  )}
-                >
-                  {m === 'anime' ? t.searchModeAnime : t.searchModeVa}
-                </button>
-              ))}
+            <div className="mb-3 flex items-center gap-5 border-b border-line" role="group" aria-label={t.searchModeGroup}>
+              {(['anime', 'va'] as const).map((m) => {
+                const active = mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setMode(m)}
+                    className={cx(
+                      'relative cursor-pointer pb-2 text-[12px] font-medium whitespace-nowrap break-keep transition-colors',
+                      isPhone && 'min-h-[44px] py-2 text-[13px]',
+                      FOCUS_RING,
+                      active ? 'text-[#f4f4f5]' : 'text-[#71717a] hover:text-[#d4d4d8]',
+                    )}
+                  >
+                    {m === 'anime' ? t.searchModeAnime : t.searchModeVa}
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 -bottom-px h-[1.5px] rounded-full bg-[var(--accent)]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
+
           <div key="search-box" className="relative">
-            <Search size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+            <Search size={14} strokeWidth={1.9} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#71717a]" aria-hidden="true" />
             <input
               type="text"
               value={query}
@@ -288,12 +300,12 @@ export function WatchedListPanel({
               placeholder={mode === 'anime' ? t.searchPlaceholder : t.searchVaPlaceholder}
               aria-label={mode === 'anime' ? t.searchPlaceholder : t.searchVaPlaceholder}
               className={cx(
-                'w-full rounded-xl border border-white/10 bg-zinc-950/70 pl-9 text-white placeholder:text-zinc-500 focus:border-white/30 focus:outline-none',
+                'w-full rounded-lg bg-white/[0.04] pl-9 text-[#f4f4f5] placeholder:text-[#71717a] transition-colors hover:bg-white/[0.055] focus:bg-white/[0.07] focus:ring-1 focus:ring-white/[0.12] focus:outline-none',
                 isPhone ? 'min-h-[44px] py-2.5 pr-11 text-[14px]' : 'py-2 pr-8 text-[12.5px]',
               )}
             />
             {searching ? (
-              <Loader2 size={14} className="absolute top-1/2 right-3 -translate-y-1/2 animate-spin text-zinc-400" aria-hidden="true" />
+              <Loader2 size={14} className="absolute top-1/2 right-3 -translate-y-1/2 animate-spin text-[#a1a1aa]" aria-hidden="true" />
             ) : (
               query.length > 0 && (
                 <button
@@ -301,8 +313,8 @@ export function WatchedListPanel({
                   onClick={() => setQuery('')}
                   aria-label={t.searchClear}
                   className={cx(
-                    'absolute top-1/2 -translate-y-1/2 flex cursor-pointer items-center justify-center rounded-md text-zinc-500 hover:bg-white/10 hover:text-white',
-                    isPhone ? 'right-0 h-11 w-11' : 'right-2.5 h-5 w-5',
+                    'absolute top-1/2 -translate-y-1/2 flex cursor-pointer items-center justify-center rounded-md text-[#71717a] hover:bg-white/[0.08] hover:text-[#f4f4f5]',
+                    isPhone ? 'right-0 h-11 w-11' : 'right-2 h-6 w-6',
                     FOCUS_RING,
                   )}
                 >
@@ -313,7 +325,7 @@ export function WatchedListPanel({
           </div>
 
           {!peekMode && searchFailed && (
-            <p className="mt-2 flex items-center gap-2 px-1 text-[11.5px] text-red-300">
+            <p className="mt-2 flex items-center gap-2 px-1 text-[11.5px] text-rose-300/90">
               <span>{t.searchFailed}</span>
               {mode === 'anime' && (
                 <button
@@ -330,11 +342,11 @@ export function WatchedListPanel({
             </p>
           )}
           {!peekMode && query.trim().length > 0 && !searching && !searchFailed && shown === 0 && (
-            <p className="mt-2 px-1 text-[11.5px] text-zinc-500">{t.noResults}</p>
+            <p className="mt-2.5 px-1 text-[11.5px] text-[#71717a]">{t.noResults}</p>
           )}
 
           {!peekMode && mode === 'va' && vaResults.length > 0 && (
-            <ul className="sc-scroll mt-2 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-white/8 bg-zinc-950/60 p-1">
+            <ul className="sc-scroll mt-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl bg-[#161619] p-1">
               {vaResults.map((va) => {
                 const name = pickName(va.name, locale);
                 const secondary = locale === 'ja' ? va.name.full : va.name.native;
@@ -345,19 +357,19 @@ export function WatchedListPanel({
                       onClick={() => openSeiyuuPicker(va)}
                       {...hoverIntent(() => prefetchFilmography(dataSource, va.id), 60)}
                       className={cx(
-                        'flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/[0.04]',
+                        'flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-white/[0.05]',
                         isPhone && 'min-h-[48px]',
                         FOCUS_RING,
                       )}
                     >
-                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/12">
-                        <Avatar loading="lazy" src={va.image} name={va.name.full} color="#8b9cff" alt={name} />
+                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full">
+                        <Avatar loading="lazy" src={va.image} name={va.name.full} color="#71717a" alt={name} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[12.5px] font-medium text-white">{name}</div>
-                        {secondary && secondary !== name && <div className="mt-0.5 truncate text-[10.5px] text-zinc-500">{secondary}</div>}
+                        <div className="truncate text-[12.5px] font-medium text-[#f4f4f5]">{name}</div>
+                        {secondary && secondary !== name && <div className="mt-0.5 truncate text-[10.5px] text-[#71717a]">{secondary}</div>}
                       </div>
-                      <ChevronRight size={14} className="shrink-0 text-zinc-500" aria-hidden="true" />
+                      <ChevronRight size={14} className="shrink-0 text-[#52525b]" aria-hidden="true" />
                     </button>
                   </li>
                 );
@@ -366,7 +378,7 @@ export function WatchedListPanel({
           )}
 
           {!peekMode && mode === 'anime' && results.length > 0 && (
-            <ul className="sc-scroll mt-2 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-white/8 bg-zinc-950/60 p-1">
+            <ul className="sc-scroll mt-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl bg-[#161619] p-1">
               {results.map((item) => {
                 const title = pickTitle(item.title, locale);
                 const isAdded = franchiseMemberIds(item).some((id) => watchedIds.has(id));
@@ -375,7 +387,7 @@ export function WatchedListPanel({
                 return (
                   <li
                     key={item.id}
-                    className="flex items-center gap-1 rounded-lg hover:bg-white/[0.04]"
+                    className="flex items-center gap-1 rounded-lg transition-colors hover:bg-white/[0.05]"
                     {...hoverIntent(() => prefetchAnimePreview(dataSource, item.id))}
                   >
                     {/* Row body → preview modal */}
@@ -392,32 +404,32 @@ export function WatchedListPanel({
                         FOCUS_RING,
                       )}
                     >
-                      <div className="relative h-11 w-8 shrink-0 overflow-hidden rounded-md border border-white/10">
+                      <div className="relative h-11 w-8 shrink-0 overflow-hidden rounded-[5px]">
                         <Avatar loading="lazy" src={item.coverImage} name={item.title.romaji} color={item.color} alt={title} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="line-clamp-2 text-[12px] leading-[15px] font-medium text-white">{title}</div>
-                        <div className="mt-0.5 truncate text-[10.5px] text-zinc-500">
+                        <div className="line-clamp-2 text-[12px] leading-[15px] font-medium text-[#f4f4f5]">{title}</div>
+                        <div className="mt-0.5 truncate text-[10.5px] text-[#71717a]">
                           {[item.seasonYear, item.format === 'MOVIE' ? t.movie : item.format].filter(Boolean).join(' · ')}
                         </div>
-                        {rowError && <div className="mt-0.5 text-[10.5px] text-red-300">{t.loadFailed}</div>}
+                        {rowError && <div className="mt-0.5 text-[10.5px] text-rose-300/90">{t.loadFailed}</div>}
                       </div>
                     </button>
-                    {/* Quick add */}
+                    {/* Quick add — borderless */}
                     <motion.button
                       type="button"
-                      whileTap={{ scale: 0.95 }}
+                      whileTap={{ scale: 0.94 }}
                       disabled={isAdded || isAdding}
                       onClick={() => handleAdd(item)}
                       aria-label={isAdded ? `${title} · ${t.added}` : `${title} · ${actionLabel}`}
                       title={isAdded ? t.added : actionLabel}
                       className={cx(
-                        'mr-1 flex shrink-0 items-center justify-center rounded-lg border transition-colors',
+                        'mr-1 flex shrink-0 items-center justify-center rounded-lg transition-colors',
                         isPhone ? 'h-11 w-11' : 'h-8 w-8',
                         FOCUS_RING,
                         isAdded
-                          ? 'cursor-default border-transparent text-zinc-500'
-                          : 'cursor-pointer border-white/10 text-zinc-200 hover:border-white/30 hover:bg-white/10 disabled:cursor-wait',
+                          ? 'cursor-default text-[#52525b]'
+                          : 'cursor-pointer text-[#a1a1aa] hover:bg-white/[0.08] hover:text-[#f4f4f5] disabled:cursor-wait',
                       )}
                     >
                       {isAdding ? (
@@ -444,11 +456,11 @@ export function WatchedListPanel({
               onClick={onGenerate}
               title={hint ?? undefined}
               className={cx(
-                'flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium whitespace-nowrap break-keep transition-colors',
+                'flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-medium whitespace-nowrap break-keep transition-all',
                 FOCUS_RING,
                 canGenerate
-                  ? 'cursor-pointer bg-zinc-100 text-zinc-950 hover:bg-white'
-                  : 'cursor-not-allowed border border-white/8 bg-white/[0.04] text-zinc-500',
+                  ? 'cursor-pointer bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105'
+                  : 'cursor-not-allowed bg-white/[0.04] text-[#71717a]',
               )}
             >
               <span className="font-mono font-semibold tabular-nums">{t.titleCount(watchedAnime.length)}</span>
@@ -458,13 +470,24 @@ export function WatchedListPanel({
           </div>
         ) : (
           <>
-            {/* Popular presets — one neutral surface; series colour only as a 2px accent bar */}
+            {/* Popular presets: airy borderless text tags; active items marked with a tiny subtle dot + whisper tint */}
             <section aria-label={t.popular}>
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
                 <h3 className={sectionTitle}>{t.popular}</h3>
-                {!shared && <a href="?demo=1" className={cx('inline-flex items-center rounded text-xs text-zinc-300 underline', isPhone && 'min-h-11', FOCUS_RING)}>{t.demo}</a>}
+                {!shared && (
+                  <a
+                    href="?demo=1"
+                    className={cx(
+                      'inline-flex items-center rounded text-[11px] text-[#71717a] transition-colors hover:text-[#d4d4d8] hover:underline underline-offset-4',
+                      isPhone && 'min-h-11',
+                      FOCUS_RING,
+                    )}
+                  >
+                    {t.demo}
+                  </a>
+                )}
               </div>
-              <div className={cx('flex flex-wrap', isPhone ? 'gap-2' : 'gap-1.5')}>
+              <div className={cx('flex flex-wrap', isPhone ? 'gap-x-2 gap-y-1.5' : 'gap-x-1.5 gap-y-1')}>
                 {dataSource.presets.map((preset) => {
                   const active = watchedIds.has(preset.id);
                   const title = pickTitle(preset.title, locale);
@@ -478,16 +501,15 @@ export function WatchedListPanel({
                       aria-label={`${title} · ${active ? t.added : actionLabel}`}
                       onClick={() => handleAdd(preset)}
                       className={cx(
-                        'relative inline-flex max-w-full cursor-pointer items-center gap-1.5 overflow-hidden rounded-lg border transition-colors',
-                        isPhone ? 'min-h-[44px] py-2 pr-3 pl-4 text-[12.5px]' : 'py-1 pr-2.5 pl-3.5 text-[11.5px]',
+                        // Identical box for both states (no dot, same weight) so wrapping rows keep one rhythm.
+                        'inline-flex max-w-full items-center rounded-md font-medium transition-colors',
+                        isPhone ? 'min-h-[40px] px-2.5 text-[12.5px]' : 'h-7 px-2.5 text-[12px]',
                         FOCUS_RING,
                         active
-                          ? 'border-white/30 bg-zinc-800/90 text-white'
-                          : 'border-white/10 bg-zinc-900/80 text-zinc-300 hover:border-white/25',
+                          ? 'cursor-default bg-white/[0.08] text-[#f4f4f5]'
+                          : 'cursor-pointer bg-transparent text-[#71717a] hover:text-[#d4d4d8]',
                       )}
                     >
-                      <span className="absolute inset-y-1 left-1 w-[2px] rounded-full" style={{ background: preset.color }} aria-hidden="true" />
-                      {active ? <Check size={11} className="shrink-0" aria-hidden="true" /> : <Plus size={11} className="shrink-0 text-zinc-500" aria-hidden="true" />}
                       <span className="truncate">{title}</span>
                     </motion.button>
                   );
@@ -495,11 +517,14 @@ export function WatchedListPanel({
               </div>
             </section>
 
-            {/* Watched list */}
+            {/* Watched list: borderless archival rows with hover surface elevation and minimal favorite icon */}
             <section aria-label={t.watchedList} className="flex flex-col">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <h3 className={cx(sectionTitle, 'whitespace-nowrap')}>{t.watchedList}</h3>
-                <div className={cx('flex flex-wrap items-center justify-end gap-y-1', isPhone ? 'gap-x-2' : 'gap-x-3')}>
+                <div className="flex items-baseline gap-1.5">
+                  <h3 className={cx(sectionTitle, 'whitespace-nowrap')}>{t.watchedList}</h3>
+                  <span className="font-mono text-[10.5px] text-[#52525b] tabular-nums">{watchedAnime.length}</span>
+                </div>
+                <div className={cx('flex flex-wrap items-center justify-end gap-y-1', isPhone ? 'gap-x-2' : 'gap-x-2.5')}>
                   {watchedAnime.length > 0 && (
                     <button
                       type="button"
@@ -507,8 +532,8 @@ export function WatchedListPanel({
                       title={t.tierListTip}
                       data-tier-open=""
                       className={cx(
-                        'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded text-xs text-zinc-400 transition-colors hover:text-zinc-200',
-                        isPhone && 'min-h-[44px] px-2.5',
+                        'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded text-[11px] text-[#71717a] transition-colors hover:text-[#e4e4e7]',
+                        isPhone && 'min-h-[44px] px-2',
                         FOCUS_RING,
                       )}
                     >
@@ -522,8 +547,8 @@ export function WatchedListPanel({
                       onClick={handleCopyBackup}
                       title={t.backupLinkTip}
                       className={cx(
-                        'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded text-xs text-zinc-400 transition-colors hover:text-zinc-200',
-                        isPhone && 'min-h-[44px] px-2.5',
+                        'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded text-[11px] text-[#71717a] transition-colors hover:text-[#e4e4e7]',
+                        isPhone && 'min-h-[44px] px-2',
                         FOCUS_RING,
                       )}
                     >
@@ -537,21 +562,20 @@ export function WatchedListPanel({
                     onClick={resetWatchedList}
                     title={t.resetListTip}
                     className={cx(
-                      'inline-flex cursor-pointer items-center gap-1 rounded text-xs whitespace-nowrap break-keep text-zinc-400 transition-colors hover:text-zinc-200',
-                      isPhone && 'min-h-[44px] px-2.5',
+                      'inline-flex cursor-pointer items-center gap-1 rounded text-[11px] whitespace-nowrap break-keep text-[#71717a] transition-colors hover:text-[#e4e4e7] disabled:cursor-default disabled:opacity-40',
+                      isPhone && 'min-h-[44px] px-2',
                       FOCUS_RING,
                     )}
                   >
                     <RotateCcw size={11} aria-hidden="true" />
                     {t.resetList}
                   </button>
-                  <span className="font-mono text-[11px] text-zinc-400">{watchedAnime.length}</span>
                 </div>
               </div>
 
               {backupFallbackUrl !== null && (
-                <div className="mb-2 rounded-xl border border-white/10 bg-zinc-950/70 px-2.5 py-2">
-                  <label htmlFor={backupInputId} className="mb-1 block text-[11px] text-zinc-400">
+                <div className="mb-2.5 rounded-lg bg-white/[0.04] px-3 py-2">
+                  <label htmlFor={backupInputId} className="mb-1 block text-[11px] text-[#a1a1aa]">
                     {t.copyFailed}
                   </label>
                   <input
@@ -561,7 +585,7 @@ export function WatchedListPanel({
                     value={backupFallbackUrl}
                     onFocus={(e) => e.currentTarget.select()}
                     className={cx(
-                      'w-full rounded-lg border border-white/10 bg-black/40 px-2 py-1 font-mono text-[11px] text-zinc-200',
+                      'w-full rounded-md bg-black/40 px-2 py-1 font-mono text-[11px] text-[#e4e4e7]',
                       FOCUS_RING,
                     )}
                   />
@@ -569,10 +593,7 @@ export function WatchedListPanel({
               )}
 
               {saveFailed && (
-                <p
-                  role="status"
-                  className="mb-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11.5px] text-amber-100"
-                >
+                <p role="status" className="mb-2.5 rounded-lg bg-white/[0.04] px-3 py-2 text-[11.5px] text-[#d4a373]">
                   {t.saveFailedNotice}
                 </p>
               )}
@@ -580,14 +601,14 @@ export function WatchedListPanel({
               {lastCleared && watchedAnime.length === 0 && (
                 <div
                   role="status"
-                  className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11.5px] text-zinc-300"
+                  className="mb-2.5 flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-[11.5px] text-[#d4d4d8]"
                 >
                   <span>{t.resetDone(lastCleared.count)}</span>
                   <button
                     type="button"
                     onClick={undoReset}
                     className={cx(
-                      'shrink-0 cursor-pointer rounded font-medium text-zinc-100 underline-offset-2 transition-colors hover:text-white hover:underline',
+                      'shrink-0 cursor-pointer rounded font-medium text-[var(--accent)] underline-offset-2 transition-colors hover:underline',
                       isPhone && 'min-h-[44px] px-2',
                       FOCUS_RING,
                     )}
@@ -600,7 +621,7 @@ export function WatchedListPanel({
               {restoredFromBackup !== null && (
                 <div
                   role="status"
-                  className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11.5px] text-zinc-300"
+                  className="mb-2.5 flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-[11.5px] text-[#d4d4d8]"
                 >
                   <span>{t.restoredFromBackup(restoredFromBackup)}</span>
                   <button
@@ -609,7 +630,7 @@ export function WatchedListPanel({
                     aria-label={t.close}
                     title={t.close}
                     className={cx(
-                      'flex shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white/10 hover:text-white',
+                      'flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[#71717a] transition-colors hover:bg-white/[0.08] hover:text-[#f4f4f5]',
                       isPhone ? 'h-11 w-11' : 'h-5 w-5',
                       FOCUS_RING,
                     )}
@@ -620,82 +641,90 @@ export function WatchedListPanel({
               )}
 
               {watchedAnime.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-center text-[11.5px] text-zinc-500">
+                <div className="py-6 text-center text-[12px] text-[#71717a]">
                   {t.emptyWatched}
                 </div>
               ) : (
-                <div className="flex flex-col">
+                <div className="-mx-2 flex flex-col gap-0.5">
                   <AnimatePresence initial={false}>
                     {watchedAnime.map((anime) => {
                       const isAnchor = anchorAnimeId === anime.id;
+                      const isSelected = selectedNodeId === animeNodeId(anime.id);
                       const inGraph = animeById?.has(anime.id) ?? false;
                       const title = pickTitle(anime.title, locale);
                       return (
                         <motion.div
                           key={anime.id}
                           layout
-                          initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, x: -16, scale: 0.96 }}
-                          transition={{ duration: 0.2, ease: 'easeOut' }}
-                          style={{ '--row-color': anime.color } as React.CSSProperties}
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, x: -12 }}
+                          transition={{ duration: 0.18, ease: 'easeOut' }}
                           className={cx(
-                            'sc-row group flex items-center overflow-hidden rounded-md py-1.5 pl-3',
-                            isPhone ? 'min-h-[56px] gap-1.5 pr-0.5' : 'gap-2 pr-1',
-                            isAnchor && 'bg-amber-200/[0.05]',
+                            'sc-row group flex items-center px-2 py-1.5',
+                            isPhone ? 'min-h-[56px] gap-1.5' : 'gap-2',
+                            isSelected && 'bg-white/[0.055]',
                           )}
                         >
-
                           <button
                             type="button"
                             onClick={() => inGraph && handleFocusAnime(anime.id)}
                             disabled={!inGraph}
                             title={inGraph ? `${title} · ${t.focusCluster}` : title}
                             className={cx(
-                              'flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left',
+                              'flex min-w-0 flex-1 items-center gap-3 rounded-md text-left',
                               isPhone ? 'min-h-[44px] py-1' : 'py-0.5',
                               FOCUS_RING,
                               inGraph ? 'cursor-pointer' : 'cursor-default',
                             )}
                           >
-                            <div className="relative h-10 w-8 shrink-0 overflow-hidden rounded-md border border-white/12">
+                            <div className="relative h-11 w-8 shrink-0 overflow-hidden rounded-[5px] bg-white/[0.04]">
                               <Avatar loading="lazy" src={anime.coverImage} name={anime.title.romaji} color={anime.color} alt={title} />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-[12px] font-medium text-white">{title}</div>
-                              <div className="mt-0.5 truncate text-[10.5px] text-zinc-500">{addingIds.has(anime.id) ? t.loadingCast : addErrors.has(anime.id) ? t.castUnavailable : animeMeta(t, anime)}</div>
+                              <div className="truncate text-[12.5px] font-medium text-[#f4f4f5]">{title}</div>
+                              <div className="mt-0.5 truncate text-[11px] text-[#71717a]">
+                                {addingIds.has(anime.id) ? t.loadingCast : addErrors.has(anime.id) ? t.castUnavailable : animeMeta(t, anime)}
+                              </div>
                             </div>
                           </button>
 
+                          {/* Minimal borderless favorite icon */}
                           <motion.button
                             type="button"
-                            whileTap={{ scale: 0.97 }}
+                            whileTap={{ scale: 0.94 }}
                             onClick={() => { setAnchor(anime.id); if (animeById && !isAnchor && liveUpdate) rebuildGraph({ extend: true }); }}
                             aria-pressed={isAnchor}
                             aria-label={isAnchor ? `${title} · ${t.favorite}` : `${title} · ${t.setFavorite}`}
                             title={isAnchor ? t.favorite : t.setFavorite}
                             className={cx(
-                              'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border text-[11px] font-medium whitespace-nowrap break-keep transition-colors',
-                              isPhone ? 'h-11 min-w-[44px] px-2.5' : 'h-7 px-2',
+                              'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md transition-all',
+                              isPhone ? 'h-11 w-11' : 'h-7 w-7',
                               FOCUS_RING,
                               isAnchor
-                                ? 'border-amber-200/40 text-amber-100'
-                                : 'border-white/8 text-zinc-500 hover:border-white/25 hover:text-zinc-200',
+                                ? 'text-[var(--fav)]'
+                                : isPhone
+                                  ? 'text-[#52525b] hover:text-[#d4d4d8]'
+                                  : 'text-[#52525b] opacity-0 group-hover:opacity-100 hover:bg-white/[0.06] hover:text-[#d4d4d8] focus-visible:opacity-100',
                             )}
                           >
-                            <Crown size={12} strokeWidth={2.2} className={isAnchor ? 'fill-amber-200/90 text-amber-200' : ''} aria-hidden="true" />
-                            {isAnchor && <span>{t.favorite}</span>}
+                            <Star
+                              size={13}
+                              strokeWidth={1.9}
+                              className={isAnchor ? 'fill-current' : ''}
+                              aria-hidden="true"
+                            />
                           </motion.button>
 
                           <motion.button
                             type="button"
-                            whileTap={{ scale: 0.97 }}
+                            whileTap={{ scale: 0.94 }}
                             onClick={() => removeWatchedAnime(anime.id)}
                             aria-label={`${title} · ${t.remove}`}
                             title={t.remove}
                             className={cx(
-                              'flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/10 hover:text-white',
-                              isPhone ? 'h-11 w-11' : 'h-7 w-7',
+                              'flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[#52525b] transition-all hover:bg-white/[0.06] hover:text-[#f4f4f5]',
+                              isPhone ? 'h-11 w-11' : 'h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
                               FOCUS_RING,
                             )}
                           >
@@ -713,9 +742,29 @@ export function WatchedListPanel({
       </div>
 
       {showFooter && !peekMode && (
-        <footer className="shrink-0 border-t border-white/8 px-4 py-3.5">
-          {animeById && (
-            <div className="mb-2.5 flex flex-col gap-2">
+        <footer className="shrink-0 border-t border-line px-5 py-2">
+          {animeById && !liveUpdate && hasPendingChanges && (
+            <div className="mt-1 mb-2 flex flex-col gap-2 rounded-lg bg-white/[0.04] p-2.5">
+              <p role="status" className="text-[11.5px] font-medium text-[var(--accent)]">
+                {t.pendingGraphChanges}
+              </p>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={applyPendingGraphChanges}
+                className={cx(
+                  'flex w-full cursor-pointer items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-[12.5px] font-medium whitespace-nowrap break-keep text-[#0b0b0c] transition-all hover:brightness-105',
+                  isPhone && 'min-h-[44px]',
+                  FOCUS_RING,
+                )}
+              >
+                {t.updateGraph}
+              </motion.button>
+            </div>
+          )}
+          {animeById ? (
+            /* Compact single-row footer bar: live-update switch left, ghost share action right. */
+            <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 role="switch"
@@ -723,74 +772,49 @@ export function WatchedListPanel({
                 onClick={() => setLiveUpdateMode(!liveUpdate)}
                 title={t.liveUpdateTip}
                 className={cx(
-                  'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition-colors hover:border-white/20',
+                  'group -ml-1 flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left transition-colors',
                   isPhone && 'min-h-[44px]',
                   FOCUS_RING,
                 )}
               >
-                <span className="text-[12.5px] font-medium text-zinc-200">{t.liveUpdate}</span>
                 <Switch on={liveUpdate} />
+                <span className="truncate text-[11.5px] font-medium text-[#a1a1aa] transition-colors group-hover:text-[#f4f4f5]">{t.liveUpdate}</span>
               </button>
-              {!liveUpdate && hasPendingChanges && (
-                <div className="flex flex-col gap-2 rounded-xl border border-amber-300/25 bg-amber-300/10 p-2.5">
-                  <p role="status" className="text-[11.5px] font-medium text-amber-100">
-                    {t.pendingGraphChanges}
-                  </p>
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.98 }}
-                    onClick={applyPendingGraphChanges}
-                    className={cx(
-                      'flex w-full cursor-pointer items-center justify-center rounded-xl bg-zinc-100 px-4 py-2 text-[13px] font-medium whitespace-nowrap break-keep text-zinc-950 transition-colors hover:bg-white',
-                      isPhone && 'min-h-[44px]',
-                      FOCUS_RING,
-                    )}
-                  >
-                    {t.updateGraph}
-                  </motion.button>
-                </div>
-              )}
-            </div>
-          )}
-          <div className="flex gap-2">
-            {!animeById && (
-              <motion.button
+              <button
                 type="button"
-                whileTap={canGenerate ? { scale: 0.98 } : undefined}
-                disabled={!canGenerate}
-                onClick={onGenerate}
-                title={hint ?? undefined}
-                className={cx(
-                  'flex w-full items-center justify-center rounded-xl px-4 text-[13px] font-medium whitespace-nowrap break-keep transition-colors',
-                  isPhone ? 'min-h-[44px] py-2.5' : 'py-2.5',
-                  FOCUS_RING,
-                  canGenerate
-                    ? 'cursor-pointer bg-zinc-100 text-zinc-950 hover:bg-white'
-                    : 'cursor-not-allowed border border-white/8 bg-white/[0.04] text-zinc-500',
-                )}
-              >
-                {t.titleCount(watchedAnime.length)} · {t.generate}
-              </motion.button>
-            )}
-            {animeById && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.97 }}
                 onClick={() => useGraphStore.getState().setShareOpen(true)}
                 aria-label={t.share}
                 title={t.share}
                 className={cx(
-                  'flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/12 px-3 py-2 text-[12.5px] font-medium whitespace-nowrap break-keep text-zinc-100 transition-colors hover:border-white/30',
-                  isPhone && 'min-h-[44px]',
+                  '-mr-1.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[11.5px] font-medium whitespace-nowrap break-keep text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]',
+                  isPhone ? 'min-h-[44px]' : 'h-7',
                   FOCUS_RING,
                 )}
               >
-                <Share2 size={14} aria-hidden="true" />
+                <Share2 size={12} strokeWidth={2} aria-hidden="true" />
                 {t.share}
-              </motion.button>
-            )}
-          </div>
-          {!animeById && hint && <p className="mt-2 text-center text-[11px] text-zinc-500">{hint}</p>}
+              </button>
+            </div>
+          ) : (
+            <motion.button
+              type="button"
+              whileTap={canGenerate ? { scale: 0.98 } : undefined}
+              disabled={!canGenerate}
+              onClick={onGenerate}
+              title={hint ?? undefined}
+              className={cx(
+                'my-1.5 flex w-full items-center justify-center rounded-lg px-4 text-[12.5px] font-medium whitespace-nowrap break-keep transition-all',
+                isPhone ? 'min-h-[44px] py-2.5' : 'py-2.5',
+                FOCUS_RING,
+                canGenerate
+                  ? 'cursor-pointer bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105'
+                  : 'cursor-not-allowed bg-white/[0.04] text-[#71717a]',
+              )}
+            >
+              {t.titleCount(watchedAnime.length)} · {t.generate}
+            </motion.button>
+          )}
+          {!animeById && hint && <p className="mb-1.5 text-center text-[11px] text-[#71717a]">{hint}</p>}
         </footer>
       )}
     </>
@@ -800,7 +824,6 @@ export function WatchedListPanel({
 export function WatchedListDrawer({ dataSource, onGenerate }: WatchedListDrawerProps) {
   const t = useT();
   const watchedAnime = useGraphStore(useShallow((s) => s.watchedAnime));
-  const anchorAnimeId = useGraphStore((s) => s.anchorAnimeId);
   const leftDrawerOpen = useGraphStore((s) => s.leftDrawerOpen);
   const setLeftDrawerOpen = useGraphStore((s) => s.setLeftDrawerOpen);
   const hasPendingChanges = useGraphStore(selectHasPendingGraphChanges);
@@ -812,12 +835,12 @@ export function WatchedListDrawer({ dataSource, onGenerate }: WatchedListDrawerP
         {leftDrawerOpen ? (
           <motion.aside
             key="watched-drawer-open"
-            initial={{ x: -380, opacity: 0 }}
+            initial={{ x: -360, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -380, opacity: 0 }}
+            exit={{ x: -360, opacity: 0 }}
             transition={DRAWER_SPRING}
             aria-label={t.watchedList}
-            className="sc-panel pointer-events-auto absolute inset-y-0 left-0 flex w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden border-r border-line"
+            className="sc-panel pointer-events-auto absolute inset-y-0 left-0 flex w-[348px] max-w-[calc(100vw-24px)] flex-col overflow-hidden border-r border-line"
           >
             <WatchedListPanel
               dataSource={dataSource}
@@ -838,16 +861,15 @@ export function WatchedListDrawer({ dataSource, onGenerate }: WatchedListDrawerP
             aria-label={`${t.watchedList} ${watchedAnime.length} · ${t.expandDrawer}`}
             title={t.expandDrawer}
             className={cx(
-              'sc-surface pointer-events-auto absolute top-3 left-3 flex h-10 cursor-pointer items-center gap-2 rounded-lg pr-3 pl-2.5 text-[12.5px] font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:text-white',
+              'sc-surface pointer-events-auto absolute top-3.5 left-4 flex h-9 cursor-pointer items-center gap-2 rounded-full pr-3.5 pl-3 text-[12px] font-medium text-[#e4e4e7] transition-colors hover:text-[#f4f4f5]',
               FOCUS_RING,
             )}
           >
-            <PanelLeftOpen size={15} className="text-zinc-400" aria-hidden="true" />
+            <PanelLeftOpen size={14} strokeWidth={1.9} className="text-[#a1a1aa]" aria-hidden="true" />
             <span>{t.watchedList}</span>
-            <span className="font-mono text-[11px] font-medium tabular-nums text-zinc-400">{watchedAnime.length}</span>
-            {anchorAnimeId !== null && <Crown size={12} className="fill-amber-200/90 text-amber-200" aria-hidden="true" />}
+            <span className="font-mono text-[11px] font-medium tabular-nums text-[#71717a]">{watchedAnime.length}</span>
             {!liveUpdate && hasPendingChanges && (
-              <span className="h-2 w-2 rounded-full bg-amber-300" aria-label={t.pendingGraphChanges} />
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-label={t.pendingGraphChanges} />
             )}
           </motion.button>
         )}

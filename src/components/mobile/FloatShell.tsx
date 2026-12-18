@@ -202,7 +202,7 @@ export function FloatShell({
                       type="button"
                       onClick={() => setInspectorExpanded(true)}
                       className={cx(
-                        'flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-zinc-100 px-3.5 text-[12.5px] font-semibold whitespace-nowrap break-keep text-zinc-950 hover:bg-white',
+                        'flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] font-medium whitespace-nowrap break-keep text-[#0b0b0c] hover:brightness-105',
                         MOBILE_FOCUS_RING,
                       )}
                     >
@@ -265,7 +265,7 @@ export function FloatShell({
                     type="button"
                     onClick={() => setInspectorExpanded(true)}
                     className={cx(
-                      'flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-zinc-100 px-3.5 text-[12.5px] font-semibold whitespace-nowrap break-keep text-zinc-950 hover:bg-white',
+                      'flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] font-medium whitespace-nowrap break-keep text-[#0b0b0c] hover:brightness-105',
                       MOBILE_FOCUS_RING,
                     )}
                   >
@@ -477,7 +477,7 @@ function DockButton({
       <span className="relative">
         {icon}
         {badge !== undefined && (
-          <span className="absolute -top-1.5 -right-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-100 px-1 font-mono text-[9.5px] font-bold text-zinc-950">
+          <span className="absolute -top-1.5 -right-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 font-mono text-[9.5px] font-bold text-[#0b0b0c]">
             {badge}
           </span>
         )}

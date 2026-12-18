@@ -57,7 +57,7 @@ export const RecommendationTile = memo(function RecommendationTile({
             onClick={onAdd}
             disabled={adding}
             aria-label={addLabel}
-            className="inline-flex h-[22px] w-fit cursor-pointer items-center gap-1 rounded-md bg-zinc-100 px-2 text-[10.5px] font-medium text-zinc-950 transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-70"
+            className="inline-flex h-[22px] w-fit cursor-pointer items-center gap-1 rounded-md bg-[var(--accent)] px-2 text-[10.5px] font-medium text-[#0b0b0c] transition-all hover:brightness-105 disabled:cursor-wait disabled:opacity-70"
           >
             {adding ? <Loader2 size={11} className="animate-spin" aria-hidden="true" /> : <Plus size={11} strokeWidth={2.6} aria-hidden="true" />}
             {actionText}

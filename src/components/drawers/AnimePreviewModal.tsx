@@ -133,22 +133,21 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         className="sc-surface flex max-h-[88vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl outline-none"
       >
-        <header className="flex shrink-0 gap-4 border-b border-white/8 p-4">
-          <div className="relative h-[150px] w-[104px] shrink-0 overflow-hidden rounded-xl border border-white/12">
+        <header className="flex shrink-0 gap-4 border-b border-line p-5">
+          <div className="relative h-[150px] w-[104px] shrink-0 overflow-hidden rounded-lg bg-white/[0.04] shadow-lg">
             <Avatar loading="lazy" src={anime.coverImage} name={anime.title.romaji} color={anime.color} alt={title} />
-            <span className="absolute inset-y-0 right-0 w-[2px]" style={{ background: anime.color }} aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-white">{title}</h2>
+              <h2 className="text-[18px] leading-snug font-semibold tracking-[-0.025em] text-[#f4f4f5]">{title}</h2>
               <button
                 type="button"
                 onClick={close}
                 aria-label={t.close}
                 title={t.close}
-                className={cx('flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition-colors hover:border-white/25 hover:text-white', FOCUS_RING)}
+                className={cx('flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#71717a] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]', FOCUS_RING)}
               >
-                <X size={14} aria-hidden="true" />
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
             {sub && <p className="mt-1 text-[12px] text-zinc-400">{sub}</p>}
@@ -169,9 +168,9 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
                 </p>
                 <div className="flex flex-wrap gap-1">
                   {members.map((m, i) => (
-                    <span key={m.id} className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10.5px] text-zinc-300" title={pickTitle(m.title, locale)}>
+                    <span key={m.id} className="rounded-md bg-white/[0.05] px-1.5 py-0.5 text-[10.5px] text-[#a1a1aa]" title={pickTitle(m.title, locale)}>
                       {seasonLabel(t, members, i)}
-                      {m.seasonYear ? <span className="ml-1 font-mono text-zinc-500">{m.seasonYear}</span> : null}
+                      {m.seasonYear ? <span className="ml-1 font-mono text-[#71717a]">{m.seasonYear}</span> : null}
                     </span>
                   ))}
                 </div>
@@ -194,8 +193,8 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
             </div>
           ) : !record ? (
             <>
-              <p role="status" className="mb-2 flex items-center gap-1.5 text-[11.5px] text-zinc-400">
-                <Loader2 size={12} className="animate-spin text-[#7cf3ff] motion-reduce:animate-none" aria-hidden="true" />
+              <p role="status" className="mb-2 flex items-center gap-1.5 text-[11.5px] text-[#a1a1aa]">
+                <Loader2 size={12} className="animate-spin text-[var(--accent)] motion-reduce:animate-none" aria-hidden="true" />
                 {t.castLoadingPlain}
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-hidden="true">
@@ -216,11 +215,11 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
                     key={`${c.character.id}:${va.id}`}
                     title={others?.join(' · ')}
                     className={cx(
-                      'flex items-center gap-2.5 rounded-xl border p-2',
-                      others ? 'border-white/30 bg-white/[0.07]' : 'border-white/8 bg-white/[0.03]',
+                      'flex items-center gap-2.5 rounded-lg p-2 transition-colors',
+                      others ? 'bg-white/[0.06]' : 'bg-white/[0.025]',
                     )}
                   >
-                    <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/12">
+                    <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-white/[0.04]">
                       <Avatar loading="lazy" src={c.character.image} name={c.character.name.full} color={anime.color} alt={pickName(c.character.name, locale)} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -245,18 +244,18 @@ function PreviewDialog({ summary, dataSource }: { summary: AnimeSummary; dataSou
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center gap-3 border-t border-white/8 p-4">
+        <footer className="flex shrink-0 items-center gap-3 border-t border-line p-4">
           <motion.button
             type="button"
             whileTap={isWatched ? undefined : { scale: 0.98 }}
             disabled={isWatched || adding}
             onClick={() => void addAnimeToWatched(dataSource, anime)}
             className={cx(
-              'inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-medium transition-colors',
+              'inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-medium transition-all',
               FOCUS_RING,
               isWatched
-                ? 'cursor-default border border-white/10 text-zinc-400'
-                : 'min-h-11 cursor-pointer bg-zinc-100 text-zinc-950 hover:bg-white disabled:cursor-wait disabled:opacity-80',
+                ? 'cursor-default bg-white/[0.04] text-[#71717a]'
+                : 'min-h-11 cursor-pointer bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105 disabled:cursor-wait disabled:opacity-80',
             )}
           >
             {adding ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : isWatched ? <Check size={14} aria-hidden="true" /> : <Plus size={14} strokeWidth={2.4} aria-hidden="true" />}

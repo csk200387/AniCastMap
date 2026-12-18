@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Crown } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { pickTitle, type AnimeNode, type DisplayLocale } from '../../types/contract';
 import { animeMeta, useT } from '../../i18n/ui';
 import { Avatar } from './Avatar';
@@ -25,7 +25,7 @@ export const AnimeTile = memo(function AnimeTile({ node, locale }: AnimeViewProp
       </div>
       {node.isAnchor && (
         <span className="sc-crown" aria-hidden="true">
-          <Crown size={12} strokeWidth={2.4} />
+          <Star size={10} strokeWidth={2.2} className="fill-current" />
         </span>
       )}
     </div>
@@ -49,7 +49,7 @@ export const AnimeDetailCard = memo(function AnimeDetailCard({ node, locale }: A
         <div className="flex items-center gap-1.5">
           {node.isAnchor && (
             <span className="sc-role sc-role--anchor">
-              <Crown size={9} strokeWidth={2.4} className="fill-current" />
+              <Star size={9} strokeWidth={2.2} className="fill-current" />
               {t.favorite}
             </span>
           )}

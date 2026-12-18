@@ -6,6 +6,7 @@ import { NodeAvatar } from './Avatar';
 import { RoleDeck } from './RoleDeck';
 import { SubBadge } from './SubBadge';
 import { animeColor, cx, FAN_SPRING, FLIP_SPRING, type AnimeLookup } from './nodeTheme';
+import { editorialAccent } from '../../services/accent';
 
 export interface VoiceActorFaceProps {
   node: VoiceActorNode;
@@ -83,7 +84,7 @@ export const VoiceActorFace = memo(function VoiceActorFace({
   }, [shouldCycle, activeAnimeId, orderedRoles.length]);
 
   const primary = orderedRoles[shouldCycle ? cycleIndex % orderedRoles.length : 0];
-  const primaryColor = animeColor(animeById, primary?.animeId);
+  const primaryColor = editorialAccent(animeColor(animeById, primary?.animeId));
   const primaryAnime = primary ? animeById?.get(primary.animeId) : undefined;
   const extras = orderedRoles.filter((r) => r !== primary).slice(0, 2);
   const extraCount = node.roles.length - 1;
@@ -99,7 +100,7 @@ export const VoiceActorFace = memo(function VoiceActorFace({
     <div className="sc-square">
       {/* Stacked role deck — behind the face. */}
       {extras.map((role, i) => {
-        const color = animeColor(animeById, role.animeId);
+        const color = editorialAccent(animeColor(animeById, role.animeId));
         return (
           <motion.div
             key={`${role.animeId}:${role.character.id}`}

@@ -21,3 +21,20 @@ export function normalizeAccent(hex: string): string {
   // Inward half-channel margin keeps quantised RGB inside the requested HSL bounds.
   return hslToHex(h, Math.max(0.455, s), Math.max(0.582, Math.min(0.758, l)));
 }
+
+/** Graph highlight fallback (desaturated sage silver) when no title is selected or the poster colour is missing. */
+export const DEFAULT_EDITORIAL_ACCENT = '#a9b2a7';
+
+/**
+ * Mutes a poster's dominant color into a calm, archival single point accent suitable for
+ * neutral obsidian surfaces (#0b0b0c / #121214). Preserves hue identity while capping neon saturation.
+ */
+export function editorialAccent(hex: string | null | undefined): string {
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return DEFAULT_EDITORIAL_ACCENT;
+  const [h, s] = hexToHsl(hex);
+  if (s < 0.08) return DEFAULT_EDITORIAL_ACCENT;
+  const mutedS = Math.min(0.34, Math.max(0.2, s * 0.4));
+  // Balance perceptual brightness across hues (yellow-greens read brighter, deep blues darker).
+  const mutedL = h >= 45 && h <= 165 ? 0.62 : h >= 210 && h <= 285 ? 0.72 : 0.67;
+  return hslToHex(h, mutedS, mutedL);
+}

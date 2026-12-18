@@ -1,10 +1,21 @@
 import { cx } from '../nodes/nodeTheme';
 
-/** Neutral ON/OFF track + thumb used by every HUD / inspector toggle. */
+/** Restrained archival ON/OFF toggle: single muted accent when on, soft graphite when off. */
 export function Switch({ on }: { on: boolean }) {
   return (
-    <span aria-hidden="true" className={cx('relative h-[18px] w-[32px] shrink-0 rounded-full transition-colors', on ? 'bg-zinc-100' : 'bg-zinc-700')}>
-      <span className={cx('absolute top-[3px] h-3 w-3 rounded-full transition-all', on ? 'left-[17px] bg-zinc-950' : 'left-[3px] bg-zinc-300')} />
+    <span
+      aria-hidden="true"
+      className={cx(
+        'relative h-4 w-7 shrink-0 rounded-full transition-colors duration-200',
+        on ? 'bg-[var(--accent)]' : 'bg-white/[0.12]',
+      )}
+    >
+      <span
+        className={cx(
+          'absolute top-[2px] h-3 w-3 rounded-full transition-all duration-200',
+          on ? 'left-[14px] bg-[#0b0b0c]' : 'left-[2px] bg-[#a1a1aa]',
+        )}
+      />
     </span>
   );
 }

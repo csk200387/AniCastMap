@@ -8,6 +8,7 @@ import { NodeAvatar } from './Avatar';
 import { SubBadge } from './SubBadge';
 import { roleLabel, useT } from '../../i18n/ui';
 import { animeColor, cx, distinctAnimeIds, fallbackGradient, withAlpha, type AnimeLookup } from './nodeTheme';
+import { editorialAccent } from '../../services/accent';
 
 export interface VoiceActorBentoProps {
   node: VoiceActorNode;
@@ -46,7 +47,7 @@ export const VoiceActorBento = memo(function VoiceActorBento({ node, locale, ani
   }, [shouldCycle, activeAnimeId, orderedRoles.length]);
 
   const primary = orderedRoles[shouldCycle ? cycleIndex % orderedRoles.length : 0];
-  const color = animeColor(animeById, primary?.animeId);
+  const color = editorialAccent(animeColor(animeById, primary?.animeId));
   const vaName = pickName(node.voiceActor.name, locale);
   const charName = primary ? pickName(primary.character.name, locale) : '—';
   const animeIds = distinctAnimeIds(node.roles);
@@ -57,7 +58,7 @@ export const VoiceActorBento = memo(function VoiceActorBento({ node, locale, ani
   return (
     <div
       className="sc-card flex flex-col justify-between p-2.5"
-      style={{ backgroundImage: `linear-gradient(90deg, ${withAlpha(color, 0.1)}, transparent 55%)` }}
+      style={{ backgroundImage: `linear-gradient(90deg, ${withAlpha(color, 0.07)}, transparent 50%)` }}
     >
       {/* Split header */}
       <div className="flex min-w-0 items-center gap-2.5">
@@ -110,7 +111,7 @@ export const VoiceActorBento = memo(function VoiceActorBento({ node, locale, ani
           <AnimePill key={id} animeId={id} animeById={animeById} locale={locale} />
         ))}
         {overflow > 0 && (
-          <span className="shrink-0 rounded-full px-1.5 font-mono text-[9.5px] leading-5 text-white/50 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]">
+          <span className="shrink-0 rounded-md bg-white/[0.04] px-1.5 font-mono text-[9.5px] leading-5 text-[#71717a]">
             +{overflow}
           </span>
         )}

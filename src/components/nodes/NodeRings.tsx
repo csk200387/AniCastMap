@@ -10,11 +10,11 @@ export interface NodeRingsProps {
   isBridge: boolean;
 }
 
-const PULSE_GOLD = (ring: number, ringA: number, blur: number, spread: number, glowA: number) =>
-  `0 0 0 ${ring}px rgba(245, 196, 81, ${ringA}), 0 0 ${blur}px ${spread}px rgba(245, 196, 81, ${glowA})`;
+const PULSE_ACCENT = (ring: number, ringA: number, blur: number, spread: number, glowA: number) =>
+  `0 0 0 ${ring}px rgba(200, 195, 186, ${ringA}), 0 0 ${blur}px ${spread}px rgba(200, 195, 186, ${glowA})`;
 
 const PULSE_KEYFRAMES = {
-  boxShadow: [PULSE_GOLD(0, 0.95, 0, 0, 0.9), PULSE_GOLD(9, 0.45, 34, 10, 0.6), PULSE_GOLD(22, 0, 52, 18, 0)],
+  boxShadow: [PULSE_ACCENT(0, 0.75, 0, 0, 0.55), PULSE_ACCENT(8, 0.35, 24, 6, 0.35), PULSE_ACCENT(18, 0, 36, 12, 0)],
   opacity: [1, 1, 0],
 };
 const PULSE_TRANSITION: Transition = { duration: 0.9, ease: 'easeOut', times: [0, 0.35, 1] };

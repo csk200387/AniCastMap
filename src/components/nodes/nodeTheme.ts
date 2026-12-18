@@ -6,7 +6,7 @@ import type { AnimeSummary, RoleRef, StageNode, ViewMode } from '../../types/con
 
 export type AnimeLookup = ReadonlyMap<number, AnimeSummary> | undefined;
 
-export const FALLBACK_COLOR = '#8b9cff';
+export const FALLBACK_COLOR = '#a1a1aa';
 
 /* ------------------------------------------------------------------ */
 /* Springs                                                             */
@@ -62,8 +62,8 @@ export function fallbackGradient(color: string): string {
   let g = gradientCache.get(color);
   if (!g) {
     g =
-      `radial-gradient(120% 120% at 22% 12%, ${withAlpha(color, 0.95)} 0%, ` +
-      `${withAlpha(color, 0.38)} 52%, #10121a 100%)`;
+      `radial-gradient(120% 120% at 22% 12%, ${withAlpha(color, 0.55)} 0%, ` +
+      `${withAlpha(color, 0.22)} 52%, #141416 100%)`;
     gradientCache.set(color, g);
   }
   return g;

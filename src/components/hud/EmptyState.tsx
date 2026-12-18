@@ -7,7 +7,7 @@ import { RestoreLoadingView } from './RestoreLoadingView';
 
 export const OPEN_WATCHED_LIST_EVENT = 'anicast:open-watched-list';
 
-const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090a0f]';
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0c]';
 
 /**
  * First visit: an intro set straight on the empty map, next to where the list opens (left on desktop, above the
@@ -57,7 +57,7 @@ export function EmptyState() {
             whileTap={{ scale: 0.98 }}
             onClick={handleOpen}
             className={cx(
-              'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-zinc-100 px-5 text-[14px] font-semibold whitespace-nowrap text-zinc-950 transition-colors hover:bg-white',
+              'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-[13.5px] font-medium whitespace-nowrap text-[#0b0b0c] transition-all hover:brightness-105',
               FOCUS_RING,
             )}
           >
@@ -68,7 +68,7 @@ export function EmptyState() {
             <a
               href="?demo=1"
               className={cx(
-                'inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 px-5 text-[14px] font-medium whitespace-nowrap text-zinc-100 transition-colors hover:border-white/40 hover:bg-white/[0.05]',
+                'inline-flex min-h-11 items-center justify-center rounded-lg bg-white/[0.05] px-5 text-[13.5px] font-medium whitespace-nowrap text-[#e4e4e7] transition-colors hover:bg-white/[0.09] hover:text-[#f4f4f5]',
                 FOCUS_RING,
               )}
             >

@@ -16,6 +16,7 @@ import { VoiceActorBento } from './VoiceActorBento';
 import { RecommendationTile } from './RecommendationTile';
 import { VoiceActorFace } from './VoiceActorFace';
 import { animeColor, MORPH_SPRING, POP_SPRING, shellRadius, waveStagger } from './nodeTheme';
+import { editorialAccent } from '../../services/accent';
 
 const OPACITY_TWEEN = { duration: 0.28, ease: 'easeOut' } as const;
 
@@ -106,12 +107,11 @@ const GraphNodeShell = memo(function GraphNodeShell({ node }: { node: Simulation
   // Single-anime voice actors recede until hovered or lit, so bridges stand out.
   const solo = isVA && node.degree < 2 && !isDetail;
   // (no opacity for receded faces: 100+ translucent shadowed elements made panning a large map slower)
-  const opacity = spotlight === 'dimmed' ? 0.15 : muted ? 0.55 : 1;
-  const scale = spotlight === 'focus' ? 1.08 : solo && !lit ? 0.62 : 1;
-  // On a large map (> 110 nodes) always-on actor labels pile up: there, actors are named only while lit.
-  const dense = useGraphStore((s) => (s.graph?.nodes.length ?? 0) > 110);
+  const opacity = spotlight === 'dimmed' ? 0.09 : muted ? 0.55 : 1;
+  const scale = spotlight === 'focus' ? 1.07 : solo && !lit ? 0.62 : 1;
 
-  const color = node.kind === 'ANIME' ? node.anime.color : animeColor(animeById, activeAnimeId ?? node.roles[0]?.animeId);
+  const rawColor = node.kind === 'ANIME' ? node.anime.color : animeColor(animeById, activeAnimeId ?? node.roles[0]?.animeId);
+  const color = editorialAccent(rawColor);
   const label =
     node.kind === 'ANIME' ? pickTitle(node.anime.title, locale) : pickName(node.voiceActor.name, locale);
 
@@ -143,20 +143,27 @@ const GraphNodeShell = memo(function GraphNodeShell({ node }: { node: Simulation
       animate={{ width, height, borderRadius: radius, scale, opacity }}
       transition={transition}
     >
-      {/* Labels: anime title is always on; bridge voice actor name tags appear when enabled or on spotlight link */}
+      {/* Labels: anime title always on; bridge VA labels are collision-culled by GraphStage so faces are never obscured. */}
       {!isDetail &&
         (node.kind === 'ANIME' ||
           (viewMode === 'MODE_CHARACTER' &&
             spotlight !== 'focus' &&
             spotlight !== 'dimmed' &&
-            ((showNameLabels && node.degree >= 3 && !dense) || (node.degree >= 2 && spotlight === 'linked')))) && (
+            ((showNameLabels && node.degree >= 2) || (node.degree >= 2 && spotlight === 'linked')))) && (
           <span
             className="sc-label"
             data-kind={node.kind}
             data-tier={isVA ? (node.degree >= 3 ? 'gold' : 'neon') : undefined}
             aria-hidden="true"
           >
-            {node.kind === 'ANIME' ? label : `${label} ×${node.degree}`}
+            {node.kind === 'ANIME' ? (
+              label
+            ) : (
+              <>
+                {label}
+                <span className="sc-label-deg">×{node.degree}</span>
+              </>
+            )}
           </span>
         )}
       <NodeRings

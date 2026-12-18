@@ -117,28 +117,28 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         className="sc-surface flex max-h-[88vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl outline-none"
       >
-        <header className="shrink-0 border-b border-white/8 p-4">
+        <header className="shrink-0 border-b border-line p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3.5">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border border-white/20">
-                <Avatar src={va.image} name={va.name.full} color="#8b9cff" alt={name} />
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full shadow-lg">
+                <Avatar src={va.image} name={va.name.full} color="#71717a" alt={name} />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-white">{name}</h2>
-                {secondary && secondary !== name && <p className="mt-0.5 truncate text-[12px] text-zinc-500">{secondary}</p>}
+                <h2 className="truncate text-[18px] font-semibold tracking-[-0.025em] text-[#f4f4f5]">{name}</h2>
+                {secondary && secondary !== name && <p className="mt-0.5 truncate text-[12px] text-[#71717a]">{secondary}</p>}
               </div>
             </div>
             <button
               type="button"
               onClick={close}
               aria-label={t.close}
-              className={cx('flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:border-white/25 hover:text-white', FOCUS_RING)}
+              className={cx('flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#71717a] hover:bg-white/[0.06] hover:text-[#f4f4f5]', FOCUS_RING)}
             >
-              <X size={14} aria-hidden="true" />
+              <X size={15} aria-hidden="true" />
             </button>
           </div>
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <div className="flex rounded-lg bg-black/30 p-0.5" role="group">
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-3 border-b border-line" role="group">
               {[false, true].map((main) => (
                 <button
                   key={String(main)}
@@ -146,24 +146,25 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
                   aria-pressed={mainOnly === main}
                   onClick={() => setMainOnly(main)}
                   className={cx(
-                    'min-h-11 cursor-pointer rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors',
+                    'relative min-h-9 cursor-pointer pb-1.5 text-[12px] font-medium transition-colors',
                     FOCUS_RING,
-                    mainOnly === main ? 'bg-white/90 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100',
+                    mainOnly === main ? 'text-[#f4f4f5]' : 'text-[#71717a] hover:text-[#d4d4d8]',
                   )}
                 >
                   {main ? t.pickerMainOnly : t.pickerAllRoles}
+                  {mainOnly === main && <span className="absolute inset-x-0 -bottom-px h-[1.5px] rounded-full bg-[var(--accent)]" aria-hidden="true" />}
                 </button>
               ))}
             </div>
             <div className="relative min-w-[160px] flex-1">
-              <Search size={13} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+              <Search size={13} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#71717a]" aria-hidden="true" />
               <input
                 type="text"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder={t.pickerFilter}
                 aria-label={t.pickerFilter}
-                className="w-full rounded-lg border border-white/10 bg-zinc-950/70 py-1.5 pr-2 pl-8 text-[12px] text-white placeholder:text-zinc-500 focus:border-white/30 focus:outline-none"
+                className="w-full rounded-lg bg-white/[0.04] py-1.5 pr-2.5 pl-8.5 text-[12px] text-[#f4f4f5] placeholder:text-[#71717a] focus:bg-white/[0.07] focus:ring-1 focus:ring-white/[0.12] focus:outline-none"
               />
             </div>
           </div>
@@ -179,8 +180,8 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
             </div>
           ) : !film ? (
             <>
-              <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-[11.5px] text-zinc-400">
-                <Loader2 size={12} className="animate-spin text-[#7cf3ff] motion-reduce:animate-none" aria-hidden="true" />
+              <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-[11.5px] text-[#a1a1aa]">
+                <Loader2 size={12} className="animate-spin text-[var(--accent)] motion-reduce:animate-none" aria-hidden="true" />
                 {t.filmographyLoading}
               </p>
               <div className="flex flex-col gap-1.5" aria-hidden="true">
@@ -206,23 +207,22 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
                 return (
                   <li
                     key={g.animeId}
-                    className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-white/8 bg-white/[0.03] p-2 pl-3"
+                    className="sc-row flex items-center gap-3 p-2"
                     {...hoverIntent(() => prefetchAnimePreview(dataSource, anime.id))}
                   >
-                    <span className="absolute top-2 bottom-2 left-1.5 w-[2px] rounded-full" style={{ background: anime.color }} aria-hidden="true" />
-                    <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-md border border-white/12">
+                    <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-[5px] bg-white/[0.04]">
                       <Avatar loading="lazy" src={anime.coverImage} name={anime.title.romaji} color={anime.color} alt={title} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <span className="line-clamp-1 text-[12.5px] font-medium text-white">{title}</span>
-                        {anime.seasonYear && <span className="shrink-0 font-mono text-[10.5px] text-zinc-500">{anime.seasonYear}</span>}
+                        <span className="line-clamp-1 text-[12.5px] font-medium text-[#f4f4f5]">{title}</span>
+                        {anime.seasonYear && <span className="shrink-0 font-mono text-[10.5px] text-[#71717a]">{anime.seasonYear}</span>}
                       </div>
                       <div className="mt-1 flex items-center gap-2">
-                        <div className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/15">
+                        <div className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full">
                           <Avatar loading="lazy" src={lead.character.image} name={lead.character.name.full} color={anime.color} alt={chars} />
                         </div>
-                        <span className="truncate text-[11.5px] text-zinc-300">{chars}</span>
+                        <span className="truncate text-[11.5px] text-[#a1a1aa]">{chars}</span>
                         <span className={cx('sc-role shrink-0', `sc-role--${g.role.toLowerCase()}`)}>{roleLabel(t, g.role)}</span>
                       </div>
                     </div>
@@ -234,11 +234,11 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
                       aria-pressed={owner !== undefined}
                       title={owner !== undefined ? t.pickerRemoveTip : (hasGraph && liveUpdate ? t.recAddToGraph : t.addToWatched)}
                       className={cx(
-                        'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-medium transition-colors disabled:cursor-wait',
+                        'inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-medium transition-all disabled:cursor-wait',
                         FOCUS_RING,
                         owner !== undefined
-                          ? 'border border-white/20 text-zinc-200 hover:border-white/35'
-                          : 'bg-zinc-100 text-zinc-950 hover:bg-white',
+                          ? 'bg-white/[0.06] text-[#a1a1aa] hover:bg-white/[0.1] hover:text-[#f4f4f5]'
+                          : 'bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105',
                       )}
                     >
                       {owner !== undefined ? <Check size={13} aria-hidden="true" /> : adding ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Plus size={13} strokeWidth={2.6} aria-hidden="true" />}
@@ -251,8 +251,8 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/8 px-4 py-3">
-          <span className="font-mono text-[11.5px] text-zinc-400">{t.pickerCount(watched.length)}</span>
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-5 py-3.5">
+          <span className="font-mono text-[11.5px] text-[#71717a]">{t.pickerCount(watched.length)}</span>
           <motion.button
             type="button"
             whileTap={hasGraph || canGenerate ? { scale: 0.98 } : undefined}
@@ -260,9 +260,9 @@ function PickerDialog({ va, dataSource }: { va: VoiceActorRecord; dataSource: An
             onClick={update}
             title={!hasGraph && !canGenerate ? t.generateNeedMore : undefined}
             className={cx(
-              'min-h-11 rounded-xl px-4 py-2 text-[12.5px] font-medium transition-colors',
+              'min-h-10 rounded-lg px-4 py-2 text-[12.5px] font-medium transition-all',
               FOCUS_RING,
-              hasGraph || canGenerate ? 'cursor-pointer bg-zinc-100 text-zinc-950 hover:bg-white' : 'cursor-not-allowed border border-white/8 text-zinc-500',
+              hasGraph || canGenerate ? 'cursor-pointer bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105' : 'cursor-not-allowed bg-white/[0.04] text-[#71717a]',
             )}
           >
             {hasGraph

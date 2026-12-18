@@ -67,7 +67,7 @@ function ShareDialog() {
     );
   };
 
-  const action = 'flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 px-3.5 py-2.5 text-left text-[12.5px] font-medium text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.05] disabled:cursor-wait disabled:opacity-60';
+  const action = 'flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-white/[0.05] px-3.5 py-2.5 text-left text-[12.5px] font-medium text-[#f4f4f5] transition-colors hover:bg-white/[0.1] disabled:cursor-wait disabled:opacity-60';
 
   return (
     <motion.div
@@ -90,15 +90,15 @@ function ShareDialog() {
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         className="sc-surface flex max-h-[92vh] w-full max-w-[860px] flex-col overflow-hidden rounded-2xl outline-none"
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-white/8 px-4 py-3">
-          <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-white">{t.shareTitle}</h2>
-          <button type="button" onClick={close} aria-label={t.close} className={cx('flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:border-white/25 hover:text-white', FOCUS_RING)}>
-            <X size={14} aria-hidden="true" />
+        <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#f4f4f5]">{t.shareTitle}</h2>
+          <button type="button" onClick={close} aria-label={t.close} className={cx('flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#71717a] hover:bg-white/[0.06] hover:text-[#f4f4f5]', FOCUS_RING)}>
+            <X size={15} aria-hidden="true" />
           </button>
         </header>
-        <div className="sc-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:flex-row">
+        <div className="sc-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:flex-row">
           <div className="relative mx-auto w-full max-w-[520px] shrink-0 sm:mx-0" style={{ aspectRatio: `${CARD.width} / ${CARD.height}` }}>
-            <canvas ref={canvasRef} className="h-full w-full rounded-xl border border-white/10" />
+            <canvas ref={canvasRef} className="h-full w-full rounded-xl" />
             {!ready && (
               <div className="sc-skeleton absolute inset-0 flex items-center justify-center rounded-xl">
                 <Loader2 size={18} className="animate-spin text-zinc-400" aria-hidden="true" />

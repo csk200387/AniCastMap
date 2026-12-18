@@ -22,27 +22,34 @@ export function SharedBanner() {
   const bannerText = isBackup ? t.backupBanner : t.sharedBanner;
 
   const isPhone = useGraphStore((s) => s.isPhone);
+  const leftOpen = useGraphStore((s) => s.leftDrawerOpen);
+  const rightOpen = useGraphStore((s) => s.selectedNodeId !== null && s.graph !== null);
+  const desktopCanvasPad = !isPhone ? { paddingLeft: leftOpen ? 364 : 12, paddingRight: rightOpen ? 392 : 12 } : undefined;
 
   if (shared && sharedSource === 'demo') {
     // Context (what this map is) and the way out are separate: the note may wrap by words, the action never wraps.
     return (
       <div
-        data-shared-banner="true"
-        role="region"
-        aria-label={t.demoLabel}
-        className="sc-surface fixed inset-x-2 z-40 mx-auto flex w-fit max-w-[calc(100%-1rem)] items-center gap-3 rounded-xl py-1.5 pr-1.5 pl-3.5"
-        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 8px)' }}
+        className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 transition-[padding] duration-300 ease-out"
+        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 8px)', ...desktopCanvasPad }}
       >
-        <p className="flex min-w-0 flex-1 flex-col leading-snug text-balance sm:flex-row sm:items-baseline sm:gap-2">
-          <span className="text-[13px] font-semibold text-amber-100">{t.demoLabel}</span>
-          <span className="text-[12px] text-zinc-400">{t.demoNote}</span>
-        </p>
-        <a
-          href={location.pathname}
-          className={cx(FOCUS_RING, 'inline-flex min-h-11 shrink-0 items-center rounded-lg border border-white/15 bg-white/[0.04] px-3 text-[13px] font-medium whitespace-nowrap text-white transition-colors hover:border-white/30 hover:bg-white/[0.08]')}
+        <div
+          data-shared-banner="true"
+          role="region"
+          aria-label={t.demoLabel}
+          className="sc-surface pointer-events-auto flex w-fit max-w-full items-center gap-3 rounded-full py-1 pr-1.5 pl-4"
         >
-          {t.myMap}
-        </a>
+          <p className="flex min-w-0 flex-1 flex-col leading-snug text-balance sm:flex-row sm:items-baseline sm:gap-2">
+            <span className="text-[12px] font-medium text-[var(--accent)]">{t.demoLabel}</span>
+            <span className="text-[11.5px] text-[#71717a]">{t.demoNote}</span>
+          </p>
+          <a
+            href={location.pathname}
+            className={cx(FOCUS_RING, 'inline-flex min-h-8 shrink-0 items-center rounded-full bg-white/[0.07] px-3 text-[11.5px] font-medium whitespace-nowrap text-[#f4f4f5] transition-colors hover:bg-white/[0.12]')}
+          >
+            {t.myMap}
+          </a>
+        </div>
       </div>
     );
   }
@@ -69,14 +76,14 @@ export function SharedBanner() {
               <button
                 type="button"
                 onClick={saveSharedAsMine}
-                className={cx(BUTTON, FOCUS_RING, 'min-h-[44px] flex-1 bg-zinc-100 text-zinc-950 hover:bg-white')}
+                className={cx(BUTTON, FOCUS_RING, 'min-h-[44px] flex-1 bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105')}
               >
                 {isBackup ? t.backupReplace : t.sharedSave}
               </button>
               <button
                 type="button"
                 onClick={() => mergeSharedIntoMine(ds)}
-                className={cx(BUTTON, FOCUS_RING, 'min-h-[44px] flex-1 border border-white/15 text-zinc-100 hover:border-white/30')}
+                className={cx(BUTTON, FOCUS_RING, 'min-h-[44px] flex-1 bg-white/[0.07] text-[#f4f4f5] hover:bg-white/[0.12]')}
               >
                 {isBackup ? t.backupMerge : t.sharedMerge}
               </button>
@@ -112,10 +119,10 @@ export function SharedBanner() {
             {ownSavedCount > 0 && <span className="text-[11px] text-zinc-400">{t.ownListSafe(ownSavedCount)}</span>}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <button type="button" onClick={saveSharedAsMine} className={cx(BUTTON, FOCUS_RING, 'bg-zinc-100 text-zinc-950 hover:bg-white')}>
+            <button type="button" onClick={saveSharedAsMine} className={cx(BUTTON, FOCUS_RING, 'bg-[var(--accent)] text-[#0b0b0c] hover:brightness-105')}>
               {isBackup ? t.backupReplace : t.sharedSave}
             </button>
-            <button type="button" onClick={() => mergeSharedIntoMine(ds)} className={cx(BUTTON, FOCUS_RING, 'border border-white/15 text-zinc-100 hover:border-white/30')}>
+            <button type="button" onClick={() => mergeSharedIntoMine(ds)} className={cx(BUTTON, FOCUS_RING, 'bg-white/[0.07] text-[#f4f4f5] hover:bg-white/[0.12]')}>
               {isBackup ? t.backupMerge : t.sharedMerge}
             </button>
             <button type="button" onClick={() => returnToMyMap(ds)} className={cx(BUTTON, FOCUS_RING, 'text-zinc-400 hover:text-zinc-100')}>

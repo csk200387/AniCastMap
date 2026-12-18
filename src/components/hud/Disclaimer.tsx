@@ -18,6 +18,7 @@ export function openDisclaimerModal(): void {
 export function Disclaimer() {
   const t = useT();
   const isPhone = useGraphStore((s) => s.isPhone);
+  const inspectorOpen = useGraphStore((s) => s.selectedNodeId !== null && s.graph !== null);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -39,7 +40,8 @@ export function Disclaimer() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`pointer-events-auto fixed right-2 bottom-1 z-20 flex cursor-pointer items-center gap-1 rounded-full border border-white/8 bg-black/30 px-2 py-0.5 text-[10px] text-zinc-500 transition-colors hover:text-zinc-300 ${FOCUS_RING}`}
+          style={{ right: inspectorOpen ? 396 : 16 }}
+          className={`pointer-events-auto fixed bottom-2.5 z-20 flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-[#52525b] transition-[right,color] duration-300 ease-out hover:text-[#a1a1aa] ${FOCUS_RING}`}
         >
           <Info size={10} aria-hidden="true" />
           {t.disclaimerLabel}
@@ -84,7 +86,7 @@ export function Disclaimer() {
                 <p>{t.disclaimerImages}</p>
                 <p>
                   {t.disclaimerRemoval}{' '}
-                  <a href={REPO} target="_blank" rel="noopener noreferrer" className="break-all text-sky-400 underline-offset-2 hover:underline">
+                  <a href={REPO} target="_blank" rel="noopener noreferrer" className="break-all text-[var(--accent)] underline-offset-2 hover:underline">
                     {REPO}
                   </a>
                 </p>

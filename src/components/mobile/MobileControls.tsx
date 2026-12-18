@@ -140,7 +140,7 @@ function MobileLocalePills({ layoutId = 'sc-mobile-locale-pill' }: { layoutId?: 
             className={cx(
               'relative flex min-h-[44px] min-w-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg px-2.5 font-mono text-[12px] font-semibold tracking-[0.04em] transition-colors',
               MOBILE_FOCUS_RING,
-              active ? 'text-[#090a0f]' : 'text-white/60 hover:text-white/90',
+              active ? 'text-[#f4f4f5]' : 'text-[#71717a] hover:text-[#d4d4d8]',
             )}
           >
             {active && (
@@ -148,7 +148,7 @@ function MobileLocalePills({ layoutId = 'sc-mobile-locale-pill' }: { layoutId?: 
                 layoutId={layoutId}
                 transition={PILL_SPRING}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-md bg-zinc-100"
+                className="absolute inset-0 rounded-md bg-white/[0.1]"
               />
             )}
             <span className="relative z-10">{item.label}</span>
@@ -282,7 +282,7 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
                   className={cx(
                     'flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg font-mono text-[12px] font-semibold whitespace-nowrap break-keep transition-colors',
                     MOBILE_FOCUS_RING,
-                    active ? 'bg-zinc-100 text-zinc-950' : 'text-white/60 hover:text-white',
+                    active ? 'bg-white/[0.1] text-[#f4f4f5]' : 'text-[#71717a] hover:text-[#f4f4f5]',
                   )}
                 >
                   {item.label ?? t.speedInstant}
@@ -309,7 +309,7 @@ export function MobileOverflowMenu({ onClose }: { onClose: () => void }) {
             <span>{physicsPaused ? t.paused : t.physics}</span>
           </span>
           <span className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-            {!physicsPaused && <Check size={13} className="text-emerald-300" aria-hidden="true" />}
+            {!physicsPaused && <Check size={13} className="text-[#e4e4e7]" aria-hidden="true" />}
             <Switch on={!physicsPaused} />
           </span>
         </button>

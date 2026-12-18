@@ -3,14 +3,23 @@
 @theme {
   --font-sans: "Pretendard Variable", Inter, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-obsidian: #090a0f;
-  /* Atlas chrome: solid ink surfaces, one hairline, no blur. Panels are docked, surfaces float. */
-  --color-panel: #0e1015;
-  --color-surface: #13151c;
-  --color-line: rgb(255 255 255 / 0.09);
+  /* Media archive neutral dark palette: pure achromatic obsidian + graphite chrome. */
+  --color-obsidian: #0b0b0c;
+  --color-panel: #121214;
+  --color-surface: #17171a;
+  --color-line: rgb(255 255 255 / 0.06);
 }
 
-html, body, #root { height: 100%; margin: 0; overflow: hidden; background: var(--color-obsidian); color: #e8e9f0; }
+:root {
+  /* UI chrome active state: achromatic off-white (tabs, filters, buttons, toggles). */
+  --accent: #e4e4e7;
+  /* Graph highlight (lit edges, selected/focused node): muted poster dominant colour, set on <main> by App. */
+  --graph-accent: #a9b2a7;
+  /* Favourite (anchor) star only. */
+  --fav: #dcc89c;
+}
+
+html, body, #root { height: 100%; margin: 0; overflow: hidden; background: var(--color-obsidian); color: #f4f4f5; }
 /* Korean wraps between words, never mid-word ("5 / 명"); an overlong word may still break rather than overflow. */
 html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
 
@@ -25,9 +34,9 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     top: 0;
     overflow: visible;
     user-select: none;
-    background: #0f1118;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    background: #141416;
+    border: none;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.55);
   }
 
   /* Hubs and bridges keep a minimum on-screen size when the camera zooms out (--cam-k is the camera scale). */
@@ -36,41 +45,122 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   .sc-tile-caption { display: none; }
   /* Receded (single-anime) faces: no drop shadow or glow to rasterise, a dark veil instead of element opacity. */
   .sc-node[data-solo="true"] { box-shadow: none; }
-  /* Spotlight dimming: NodeLayer writes data-spot on every node wrapper; "dimmed" is opacity on the wrapper, so a
-     hover re-renders only the nodes it lights instead of every node. Same end values as the old per-node animation. */
+  /* Spotlight dimming: NodeLayer writes data-spot on every node wrapper; strong dim keeps focus unmistakably clear. */
   [data-node-id] { transition: opacity 0.28s ease-out; }
-  [data-node-id][data-spot="dimmed"] { opacity: 0.15; }
-  [data-node-id][data-spot="dimmed"]:has(.sc-node[data-muted="true"]) { opacity: 0.2727; } /* × the face's own 0.55 = 0.15 */
-  [data-node-id][data-spot="dimmed"] .sc-label[data-kind="VOICE_ACTOR"] { display: none; }
-  .sc-node[data-solo="true"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(9, 10, 15, 0.42); pointer-events: none; }
+  [data-node-id][data-spot="dimmed"] { opacity: 0.09; }
+  [data-node-id][data-spot="dimmed"]:has(.sc-node[data-muted="true"]) { opacity: 0.1636; } /* × the face's own 0.55 = 0.09 */
+  [data-node-id][data-spot="dimmed"] .sc-label[data-kind="VOICE_ACTOR"],
+  [data-node-id][data-spot="dimmed"] .sc-namepill { display: none; }
+  .sc-node[data-solo="true"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(11, 11, 12, 0.52); pointer-events: none; }
+
+  /* Floating editorial typography labels: zero black box background or border — dark text halo only. */
   .sc-label,
+  .sc-namepill {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 9px);
+    z-index: 9;
+    translate: -50% 0;
+    transform-origin: 50% 0;
+    white-space: nowrap;
+    max-width: 164px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    pointer-events: none;
+    color: #f4f4f5;
+    /* Hard 1px 8-way halo acts as a crisp dark stroke over curves/bright avatars; soft glow keeps it airy. */
+    text-shadow:
+      1px 0 0 #0b0b0c, -1px 0 0 #0b0b0c, 0 1px 0 #0b0b0c, 0 -1px 0 #0b0b0c,
+      1px 1px 0 #0b0b0c, -1px 1px 0 #0b0b0c, 1px -1px 0 #0b0b0c, -1px -1px 0 #0b0b0c,
+      0 0 4px rgba(11, 11, 12, 0.95),
+      0 2px 10px rgba(0, 0, 0, 0.9);
+    transition: opacity 0.2s ease;
+  }
+
+  /* Counter-scale with the camera so floating typography stays crisp and never balloons when zoomed out. */
+  .sc-label[data-kind="ANIME"] {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f4f4f5;
+    scale: clamp(0.62, calc(0.84 / var(--cam-k, 1)), 1.65);
+  }
+
+  .sc-label[data-kind="VOICE_ACTOR"],
+  .sc-namepill {
+    font-size: 12px;
+    font-weight: 500;
+    color: #f4f4f5;
+    scale: clamp(0.62, calc(0.84 / var(--cam-k, 1)), 1.75);
+  }
+
+  .sc-label[data-tier="gold"],
+  .sc-namepill--gold {
+    color: #f4f4f5;
+  }
+
+  .sc-label[data-tier="neon"],
+  .sc-namepill--neon {
+    color: #e4e4e7;
+  }
+
+  .sc-label-deg {
+    margin-left: 3px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #a1a1aa;
+  }
+
+  /* Screen-space collision culling & top/bottom flip written imperatively by GraphStage on [data-node-id]. */
+  [data-node-id][data-label-vis="hide"] .sc-label[data-kind="VOICE_ACTOR"],
+  [data-node-id][data-label-vis="hide"] .sc-namepill {
+    opacity: 0 !important;
+  }
+
+  [data-node-id][data-label-vis="top"] .sc-label[data-kind="VOICE_ACTOR"],
+  [data-node-id][data-label-vis="top"] .sc-namepill {
+    top: auto;
+    bottom: calc(100% + 9px);
+    transform-origin: 50% 100%;
+  }
+
+  .sc-namepill[data-on="false"] {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .sc-namepill[data-on="true"] {
+    opacity: 1;
+    visibility: visible;
+  }
+
   .sc-shared {
     position: absolute;
     left: 50%;
+    bottom: calc(100% + 6px);
     z-index: 9;
     translate: -50% 0;
+    transform-origin: 50% 100%;
+    scale: clamp(0.62, calc(0.84 / var(--cam-k, 1)), 1.65);
     white-space: nowrap;
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     padding: 2px 7px;
     border-radius: 9999px;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.35;
-    letter-spacing: -0.01em;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.3;
     pointer-events: none;
-    color: #f4f6ff;
-    background: rgba(9, 10, 15, 0.86);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f4f4f5;
+    background: rgba(23, 23, 26, 0.92);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   }
-  /* Labels counter-scale with the camera so they read ~11px on screen at any zoom (accounting for the node's own enlargement). */
-  .sc-label { top: calc(100% + 5px); transform-origin: 50% 0; }
-  .sc-label[data-kind="ANIME"] { border-color: color-mix(in srgb, var(--node-color) 70%, transparent); font-size: 12.5px; scale: clamp(0.6, calc(0.88 / var(--cam-k, 1)), 1.92); }
-  .sc-label[data-kind="VOICE_ACTOR"] { scale: clamp(0.6, calc(0.957 / var(--cam-k, 1)), 2.66); }
-  .sc-label[data-tier="neon"] { color: #bffaff; border-color: rgba(124, 243, 255, 0.45); }
-  .sc-label[data-tier="gold"] { color: #fde6a4; border-color: rgba(245, 196, 81, 0.5); }
-  .sc-shared { bottom: calc(100% + 6px); transform-origin: 50% 100%; scale: clamp(0.6, calc(0.88 / var(--cam-k, 1)), 1.92); color: #0b0c12; background: #f4f6ff; border-color: transparent; }
 
   .sc-layer {
     position: absolute;
@@ -82,14 +172,14 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   /* Rings, halo & one-shot bridge pulse                                */
   /* ------------------------------------------------------------------ */
 
-  /* Favourite (anchor) hub: a static second outline instead of an idle breathing bloom. */
+  /* Favourite (anchor) hub: quiet archival hairline frame. */
   .sc-halo {
     position: absolute;
-    inset: -7px;
+    inset: -6px;
     border-radius: inherit;
     pointer-events: none;
     z-index: -1;
-    border: 1.5px solid color-mix(in srgb, #f5c451 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent, #e4e4e7) 34%, transparent);
   }
 
   /* Overlays are mounted only while active (paint cost at 200+ nodes); this fades them in. */
@@ -109,7 +199,7 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
 
   .sc-ring {
     position: absolute;
-    inset: -3px;
+    inset: -2px;
     border-radius: inherit;
     pointer-events: none;
     transition: opacity 0.25s ease;
@@ -123,24 +213,27 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     opacity: 1;
   }
 
-  /* State rings: colour + line weight carry the meaning; no resting bloom. */
+  /* State rings: restrained hairlines keyed to muted poster tone or active --accent. */
   .sc-ring--anime {
-    border: 1.5px solid color-mix(in srgb, var(--node-color, #8b9cff) 75%, transparent);
+    inset: -1px;
+    border: 1px solid color-mix(in srgb, var(--node-color, #a1a1aa) 38%, rgba(255, 255, 255, 0.1));
   }
 
   .sc-ring--bridge {
-    border: 1.5px solid rgba(124, 243, 255, 0.72);
+    border: 1px solid color-mix(in srgb, var(--graph-accent, #a9b2a7) 34%, rgba(255, 255, 255, 0.14));
   }
 
   .sc-ring--focus {
+    inset: -3px;
     z-index: 4;
-    border: 2px solid color-mix(in srgb, #ffffff 78%, var(--node-color, #8b9cff));
-    box-shadow: 0 0 10px color-mix(in srgb, var(--node-color, #8b9cff) 40%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--graph-accent, #a9b2a7) 85%, #ffffff);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--graph-accent, #a9b2a7) 26%, transparent);
   }
 
   .sc-ring--selected {
+    inset: -3px;
     z-index: 3;
-    outline: 2px solid color-mix(in srgb, var(--node-color, #8b9cff) 85%, #ffffff);
+    outline: 1.5px solid color-mix(in srgb, var(--graph-accent, #a9b2a7) 78%, #ffffff);
     outline-offset: 4px;
   }
 
@@ -183,7 +276,7 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   .sc-face--muted {
-    filter: saturate(0.35) brightness(0.85);
+    filter: saturate(0.25) brightness(0.8);
   }
 
   .sc-deck-card {
@@ -193,24 +286,24 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     border-radius: inherit;
     overflow: hidden;
     pointer-events: none;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 6px 16px rgba(0, 0, 0, 0.6);
   }
 
   .sc-deck-bar {
     position: absolute;
     inset-inline: 0;
     top: 0;
-    height: 3px;
+    height: 2px;
     z-index: 2;
     pointer-events: none;
+    opacity: 0.7;
   }
 
   .sc-deck-shade {
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: rgba(9, 10, 15, 0.45);
+    background: rgba(11, 11, 12, 0.5);
     pointer-events: none;
     transition: opacity 0.25s ease;
   }
@@ -224,7 +317,7 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Bridge tier rings, corner chips, anime badge & floating name pill  */
+  /* Bridge tier rings, corner chips & anime dot                        */
   /* ------------------------------------------------------------------ */
 
   .sc-tier {
@@ -245,11 +338,11 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   .sc-tier--neon {
-    border: 2px solid #7cf3ff;
+    border: 1.5px solid rgba(244, 244, 245, 0.34);
   }
 
   .sc-tier--gold {
-    border: 2px solid #f5c451;
+    border: 1.5px solid color-mix(in srgb, var(--accent, #e4e4e7) 85%, #ffffff);
   }
 
   .sc-chip {
@@ -258,19 +351,18 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 18px;
-    min-width: 20px;
+    height: 17px;
+    min-width: 19px;
     padding: 0 5px;
     border-radius: 9999px;
     font-family: var(--font-mono);
-    font-size: 9.5px;
-    font-weight: 600;
+    font-size: 9px;
+    font-weight: 500;
     line-height: 1;
-    letter-spacing: 0.02em;
-    color: #f4f6ff;
-    background: rgba(15, 17, 24, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    letter-spacing: 0.01em;
+    color: #e4e4e7;
+    background: rgba(18, 18, 20, 0.92);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 3px 10px rgba(0, 0, 0, 0.55);
     pointer-events: none;
     transition: opacity 0.25s ease;
   }
@@ -286,26 +378,23 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   .sc-chip--neon {
-    color: #7cf3ff;
-    border-color: rgba(124, 243, 255, 0.6);
+    color: #d4d4d8;
   }
 
   .sc-chip--gold {
-    color: #f5c451;
-    border-color: rgba(245, 196, 81, 0.65);
+    color: var(--accent, #e4e4e7);
   }
 
   .sc-badge {
     position: absolute;
-    right: -3px;
-    bottom: -3px;
+    right: -2px;
+    bottom: -2px;
     z-index: 8;
-    width: 16px;
-    height: 16px;
+    width: 12px;
+    height: 12px;
     border-radius: 9999px;
-    background: var(--badge-color, #8b9cff);
-    border: 2px solid var(--color-obsidian, #090a0f);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    background: var(--badge-color, #a1a1aa);
+    border: 2px solid var(--color-obsidian, #0b0b0c);
     pointer-events: none;
     transition: opacity 0.25s ease;
   }
@@ -329,15 +418,13 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 2px 7px;
-    border-radius: 9999px;
-    font-size: 9.5px;
-    font-weight: 600;
+    padding: 0;
+    font-size: 10px;
+    font-weight: 500;
     line-height: 1.25;
-    color: #f4f6ff;
-    background: rgba(15, 17, 24, 0.94);
-    border: 1px solid color-mix(in srgb, var(--badge-color, #8b9cff) 50%, rgba(255, 255, 255, 0.16));
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    color: #e4e4e7;
+    background: transparent;
+    text-shadow: 0 1px 4px rgba(11, 11, 12, 0.98), 0 0 8px rgba(11, 11, 12, 0.95);
     pointer-events: none;
     transition:
       opacity 0.25s ease,
@@ -354,50 +441,6 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     opacity: 1;
     visibility: visible;
     transform: translateY(-50%) translateX(0);
-  }
-
-  .sc-namepill {
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 6px);
-    transform: translateX(-50%);
-    z-index: 9;
-    white-space: nowrap;
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 2px 8px;
-    border-radius: 9999px;
-    font-size: 10.5px;
-    font-weight: 600;
-    line-height: 1.35;
-    letter-spacing: -0.01em;
-    color: #f4f6ff;
-    background: rgba(15, 17, 24, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-    pointer-events: none;
-    transition: opacity 0.25s ease;
-  }
-
-  .sc-namepill[data-on="false"] {
-    opacity: 0;
-    visibility: hidden;
-  }
-
-  .sc-namepill[data-on="true"] {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .sc-namepill--neon {
-    color: #bffaff;
-    border-color: rgba(124, 243, 255, 0.5);
-  }
-
-  .sc-namepill--gold {
-    color: #fde6a4;
-    border-color: rgba(245, 196, 81, 0.55);
   }
 
   /* ------------------------------------------------------------------ */
@@ -431,7 +474,7 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     font-size: 0.9rem;
     font-weight: 600;
     letter-spacing: 0.04em;
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(244, 244, 245, 0.9);
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
     user-select: none;
   }
@@ -445,8 +488,8 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     inset: 0;
     border-radius: inherit;
     overflow: hidden;
-    background-color: #0f1118;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background-color: #141416;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
   }
 
   .sc-mini {
@@ -455,8 +498,7 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     height: 40px;
     flex-shrink: 0;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
   }
 
   .sc-swap {
@@ -471,50 +513,53 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: rgba(255, 255, 255, 0.85);
-    background: #141722;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    color: #d4d4d8;
+    background: #17171a;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
     pointer-events: none;
   }
 
+  /* Role indicator: zero box borders or loud pills — understated editorial text / dot only. */
   .sc-role {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    height: 16px;
-    padding: 0 6px;
-    border-radius: 9999px;
-    font-family: var(--font-mono);
-    font-size: 8.5px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: 0.06em;
+    gap: 4px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
     white-space: nowrap;
   }
 
   .sc-role--main {
-    color: #ffffff;
-    background: color-mix(in srgb, var(--node-color, #8b9cff) 28%, rgba(15, 17, 24, 0.9));
-    border: 1px solid color-mix(in srgb, var(--node-color, #8b9cff) 65%, rgba(255, 255, 255, 0.2));
+    color: #e4e4e7;
+  }
+
+  .sc-role--main::before {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+    background: var(--accent, #e4e4e7);
   }
 
   .sc-role--supporting {
-    color: rgba(255, 255, 255, 0.72);
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #71717a;
+    font-weight: 400;
   }
 
   .sc-role--background {
-    color: rgba(255, 255, 255, 0.48);
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #52525b;
+    font-weight: 400;
   }
 
   .sc-role--anchor {
-    color: #f5c451;
-    background: rgba(245, 196, 81, 0.16);
-    border: 1px solid rgba(245, 196, 81, 0.55);
+    color: var(--fav, #dcc89c);
+    font-weight: 500;
   }
 
   .sc-card-cover {
@@ -530,13 +575,14 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     top: 0;
     right: 0;
     bottom: 0;
-    width: 2px;
+    width: 1.5px;
     z-index: 2;
     pointer-events: none;
+    opacity: 0.65;
   }
 
   /* ------------------------------------------------------------------ */
-  /* Compact anime tile + anchor crown                                  */
+  /* Compact anime tile + minimal anchor mark                           */
   /* ------------------------------------------------------------------ */
 
   .sc-tile {
@@ -560,8 +606,8 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     padding: 18px 8px 6px;
     background: linear-gradient(
       to top,
-      rgba(9, 10, 15, 0.92) 0%,
-      rgba(9, 10, 15, 0.58) 55%,
+      rgba(11, 11, 12, 0.92) 0%,
+      rgba(11, 11, 12, 0.56) 55%,
       transparent 100%
     );
     pointer-events: none;
@@ -569,18 +615,19 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
 
   .sc-crown {
     position: absolute;
-    top: -6px;
-    right: -6px;
+    top: -5px;
+    right: -5px;
     z-index: 8;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 9999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #090a0f;
-    background: #f5c451;
-    border: 2px solid var(--color-obsidian, #090a0f);
+    color: var(--fav, #dcc89c);
+    background: #17171a;
+    border: 1.5px solid var(--color-obsidian, #0b0b0c);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
     pointer-events: none;
   }
 
@@ -598,38 +645,37 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     max-width: 100%;
     min-width: 0;
     padding: 0 7px;
-    border-radius: 9999px;
-    font-family: var(--font-mono);
+    border-radius: 6px;
     font-size: 9.5px;
     font-weight: 500;
     line-height: 1;
-    color: rgba(255, 255, 255, 0.86);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid color-mix(in srgb, var(--pill-color, #8b9cff) 38%, rgba(255, 255, 255, 0.12));
+    color: #d4d4d8;
+    background: rgba(255, 255, 255, 0.05);
+    border: none;
     transition:
       transform 0.16s ease,
       background-color 0.16s ease,
-      border-color 0.16s ease;
+      color 0.16s ease;
   }
 
   .sc-pill:hover {
     transform: translateY(-1px);
-    color: #ffffff;
-    background: color-mix(in srgb, var(--pill-color, #8b9cff) 18%, rgba(255, 255, 255, 0.08));
-    border-color: color-mix(in srgb, var(--pill-color, #8b9cff) 70%, rgba(255, 255, 255, 0.25));
+    color: #f4f4f5;
+    background: rgba(255, 255, 255, 0.1);
   }
 
   .sc-pill:focus-visible {
-    outline: 2px solid var(--pill-color, #8b9cff);
+    outline: 2px solid var(--accent, #e4e4e7);
     outline-offset: 1px;
   }
 
   .sc-pill-dot {
-    width: 2px;
-    height: 10px;
-    border-radius: 2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 9999px;
     flex-shrink: 0;
-    background: var(--pill-color, #8b9cff);
+    background: var(--pill-color, #a1a1aa);
+    opacity: 0.8;
   }
 
   /* ------------------------------------------------------------------ */
@@ -666,15 +712,15 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     padding: 0;
     overflow: hidden;
     cursor: pointer;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: #0f1118;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+    border-radius: 10px;
+    border: none;
+    background: #141416;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 26px rgba(0, 0, 0, 0.65);
     transform-origin: 50% 100%;
   }
 
   .sc-fan-card:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.8);
+    outline: 2px solid rgba(244, 244, 245, 0.7);
     outline-offset: 2px;
   }
 
@@ -682,9 +728,9 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    padding: 14px 5px 5px;
+    padding: 16px 5px 5px;
     text-align: left;
-    background: linear-gradient(180deg, transparent, rgba(9, 10, 15, 0.92) 55%);
+    background: linear-gradient(180deg, transparent, rgba(11, 11, 12, 0.94) 55%);
   }
 
   .sc-fan-char {
@@ -696,20 +742,18 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     font-weight: 600;
     line-height: 11px;
     letter-spacing: -0.01em;
-    color: #fff;
+    color: #f4f4f5;
   }
 
   .sc-fan-tag {
     display: block;
     margin-top: 2px;
-    padding-left: 4px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: 8px;
     line-height: 10px;
-    color: rgba(255, 255, 255, 0.72);
-    border-left: 2px solid var(--tag-color, #8b9cff);
+    color: #a1a1aa;
   }
 
   .sc-fan-name {
@@ -721,38 +765,38 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     align-items: center;
     gap: 5px;
     max-width: 220px;
-    padding: 2px 9px 2px 3px;
+    padding: 3px 9px 3px 4px;
     translate: -50% 0;
     white-space: nowrap;
     font-size: 10.5px;
-    font-weight: 600;
-    color: #f4f6ff;
-    background: rgba(15, 17, 24, 0.96);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-weight: 500;
+    color: #f4f4f5;
+    background: rgba(20, 20, 23, 0.95);
+    border: none;
     border-radius: 9999px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.6);
     cursor: pointer;
   }
 
   .sc-fan-name:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.8);
+    outline: 2px solid rgba(244, 244, 245, 0.7);
     outline-offset: 2px;
   }
 
-  /* Childhood / alternate voice credit marker (neutral, dashed — not a status dot). */
+  /* Childhood / alternate voice credit marker: quiet tonal tag without dashed box clutter. */
   .sc-sub {
     display: inline-flex;
     align-items: center;
     height: 16px;
-    padding: 0 6px;
-    border-radius: 9999px;
-    font-size: 9px;
-    font-weight: 600;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-weight: 500;
     line-height: 1;
     white-space: nowrap;
-    color: rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px dashed rgba(255, 255, 255, 0.38);
+    color: #a1a1aa;
+    background: rgba(255, 255, 255, 0.06);
+    border: none;
   }
 
   /* ------------------------------------------------------------------ */
@@ -760,13 +804,13 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   /* ------------------------------------------------------------------ */
 
   .sc-node--rec {
-    border: 1px dashed color-mix(in srgb, var(--node-color, #8b9cff) 75%, rgba(255, 255, 255, 0.2));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.55);
   }
 
   .sc-rec-badge {
     position: absolute;
     left: -4px;
-    top: -8px;
+    top: -7px;
     z-index: 8;
     display: inline-flex;
     align-items: center;
@@ -774,11 +818,11 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     padding: 0 6px;
     border-radius: 9999px;
     font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #fff;
-    background: color-mix(in srgb, var(--node-color, #8b9cff) 40%, rgba(15, 17, 24, 0.96));
-    border: 1px dashed color-mix(in srgb, var(--node-color, #8b9cff) 80%, rgba(255, 255, 255, 0.3));
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #f4f4f5;
+    background: rgba(23, 23, 26, 0.95);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #e4e4e7) 40%, transparent), 0 4px 10px rgba(0, 0, 0, 0.5);
     pointer-events: none;
   }
 
@@ -794,17 +838,17 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     height: 24px;
     padding: 0;
     cursor: pointer;
-    color: #09090b;
-    background: #f4f4f5;
-    border: 2px solid var(--color-obsidian, #090a0f);
+    color: #0b0b0c;
+    background: var(--accent, #e4e4e7);
+    border: 2px solid var(--color-obsidian, #0b0b0c);
     border-radius: 9999px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-    transition: transform 0.15s ease, background-color 0.15s ease;
+    transition: transform 0.15s ease, filter 0.15s ease;
   }
 
   .sc-rec-add:hover {
-    transform: scale(1.12);
-    background: #fff;
+    transform: scale(1.1);
+    filter: brightness(1.08);
   }
 
   .sc-rec-add:disabled {
@@ -813,103 +857,51 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Atlas chrome: solid surfaces, docked panels, credit rows           */
+  /* Media Archive Chrome: border-light surfaces, quiet sidebars        */
   /* ------------------------------------------------------------------ */
 
-  /* Floating tools, popovers, cards and modals over the map: opaque, one hairline, a short drop shadow. */
+  /* Floating tools, popovers, and modals over the obsidian canvas: soft translucent graphite + ambient depth. */
   .sc-surface {
-    background: var(--color-surface);
+    background: rgba(22, 22, 25, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border: 1px solid var(--color-line);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
   }
 
-  /* Docked side panels (watched list, inspector): flush to the viewport edge, ruled on the map side only. */
+  /* Docked sidebars: subtle luminance shift (#121214 vs #0b0b0c) + whisper hairline on the canvas edge only. */
   .sc-panel {
     background: var(--color-panel);
-    box-shadow: 0 0 32px rgba(0, 0, 0, 0.4);
   }
 
-  /* Section heading inside panels: label left, count / actions right. */
+  /* Editorial section heading inside panels. */
   .sc-section-title {
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: #a1a1aa;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #71717a;
   }
 
-  /* Credit / list row: ruled rows instead of cards inside cards. --row-color draws the series tick. */
+  /* Borderless list row: gentle surface lift on hover only. */
   .sc-row {
     position: relative;
-    border-top: 1px solid var(--color-line);
+    border-radius: 8px;
     transition: background-color 0.15s ease;
-  }
-
-  .sc-row:first-child {
-    border-top-color: transparent;
   }
 
   .sc-row:hover,
   .sc-row:focus-within {
-    background: rgba(255, 255, 255, 0.035);
-  }
-
-  .sc-row[style*="--row-color"]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 10px;
-    bottom: 10px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--row-color);
-  }
-
-  /* Inline series reference ("함께 출연"): a colour tick + title, no boxed pill. */
-  .sc-ref {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    max-width: 100%;
-    font-size: 11px;
-    color: #d4d4d8;
-  }
-
-  .sc-ref::before {
-    content: "";
-    width: 2px;
-    height: 10px;
-    flex-shrink: 0;
-    border-radius: 2px;
-    background: var(--ref-color, #8b9cff);
-  }
-
-  .sc-kbd {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    border-radius: 5px;
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    font-weight: 600;
-    line-height: 1;
-    color: rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    background: rgba(255, 255, 255, 0.04);
   }
 
   .sc-scroll {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
   }
 
   .sc-scroll::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+    width: 4px;
+    height: 4px;
   }
 
   .sc-scroll::-webkit-scrollbar-track {
@@ -917,12 +909,12 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   .sc-scroll::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.1);
     border-radius: 9999px;
   }
 
   .sc-scroll::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.2);
   }
 
   /* Directional light sweep across placeholders. */
@@ -936,17 +928,17 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
   }
 
   .sc-skeleton {
-    background-color: rgba(255, 255, 255, 0.06);
-    background-image: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.09) 45%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.09) 55%, transparent 80%);
+    background-color: rgba(255, 255, 255, 0.045);
+    background-image: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.06) 55%, transparent 80%);
     background-size: 200% 100%;
     background-repeat: no-repeat;
     animation: sc-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
-  /* Indeterminate progress strip (inspector / modal loading): a bridge-cyan glint running along a hairline track. */
+  /* Indeterminate progress strip: subtle archival accent shimmer along a hairline track. */
   .sc-loading-strip {
-    background-color: rgba(255, 255, 255, 0.06);
-    background-image: linear-gradient(90deg, transparent 30%, rgba(124, 243, 255, 0.85) 50%, transparent 70%);
+    background-color: rgba(255, 255, 255, 0.05);
+    background-image: linear-gradient(90deg, transparent 30%, color-mix(in srgb, var(--accent, #e4e4e7) 75%, transparent) 50%, transparent 70%);
     background-size: 200% 100%;
     background-repeat: no-repeat;
     animation: sc-sweep 1.3s linear infinite;
@@ -960,13 +952,13 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     .sc-skeleton {
       animation: none;
       background-image: none;
-      background-color: rgba(255, 255, 255, 0.07);
+      background-color: rgba(255, 255, 255, 0.05);
     }
 
     .sc-loading-strip {
       animation: none;
       background-image: none;
-      background-color: rgba(124, 243, 255, 0.35);
+      background-color: color-mix(in srgb, var(--accent, #e4e4e7) 35%, transparent);
     }
 
     .sc-ring,
@@ -975,6 +967,7 @@ html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     .sc-badge,
     .sc-badge-label,
     .sc-namepill,
+    .sc-label,
     .sc-deck-shade,
     .sc-pill,
     [data-phone-shell] * {

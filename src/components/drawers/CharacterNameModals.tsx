@@ -59,7 +59,7 @@ export function DevCharacterNameEditor({ characters, isPhone = false, onClose }:
   };
 
   return (
-    <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-[#7cf3ff]/30 bg-white/[0.04] p-2">
+    <div className="mt-1 flex flex-col gap-1.5 rounded-lg bg-white/[0.04] p-2.5">
       {characters.length > 1 && (
         <div className="flex flex-wrap gap-1">
           {characters.map((c, i) => (
@@ -68,8 +68,8 @@ export function DevCharacterNameEditor({ characters, isPhone = false, onClose }:
               type="button"
               onClick={() => setIdx(i)}
               className={cx(
-                'cursor-pointer rounded-md border px-2 py-0.5 text-[11px] transition-colors',
-                i === idx ? 'border-[#7cf3ff]/50 bg-[#7cf3ff]/12 text-white' : 'border-white/10 text-zinc-400 hover:text-white',
+                'cursor-pointer rounded-md px-2 py-0.5 text-[11px] transition-colors',
+                i === idx ? 'bg-white/[0.1] text-[#f4f4f5]' : 'text-[#71717a] hover:text-[#f4f4f5]',
                 FOCUS_RING,
               )}
             >
@@ -105,7 +105,7 @@ export function DevCharacterNameEditor({ characters, isPhone = false, onClose }:
             }
           }}
           className={cx(
-            'min-w-0 flex-1 rounded-md border border-white/15 bg-black/35 px-2 text-white placeholder:text-zinc-500 focus:border-[#7cf3ff]/60 focus:outline-none',
+            'min-w-0 flex-1 rounded-md bg-black/40 px-2 text-[#f4f4f5] placeholder:text-[#71717a] focus:ring-1 focus:ring-white/20 focus:outline-none',
             isPhone ? 'h-10 text-[15px]' : 'h-7 text-[12px]',
           )}
         />
@@ -123,7 +123,7 @@ export function DevCharacterNameEditor({ characters, isPhone = false, onClose }:
           aria-label={t.nameEditSave}
           title={t.nameEditSave}
           className={cx(
-            'flex shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#7cf3ff]/40 bg-[#7cf3ff]/15 text-[#7cf3ff] transition-colors hover:bg-[#7cf3ff]/25 disabled:cursor-not-allowed disabled:opacity-40',
+            'flex shrink-0 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] text-[#0b0b0c] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40',
             isPhone ? 'h-10 w-10' : 'h-7 w-7',
             FOCUS_RING,
           )}
@@ -273,9 +273,9 @@ function ReportDialog({ target, onClose }: { target: CharacterNameReportTarget; 
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         className="sc-surface flex w-full max-w-[420px] flex-col overflow-hidden rounded-2xl outline-none"
       >
-        <header className="flex items-center justify-between border-b border-white/8 px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em] text-white">
-            <Flag size={14} className="text-[#7cf3ff]" aria-hidden="true" />
+        <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="flex items-center gap-2 text-[14.5px] font-semibold tracking-[-0.02em] text-[#f4f4f5]">
+            <Flag size={14} className="text-[var(--accent)]" aria-hidden="true" />
             {t.nameReportTitle}
           </h2>
           <button
@@ -283,11 +283,11 @@ function ReportDialog({ target, onClose }: { target: CharacterNameReportTarget; 
             onClick={onClose}
             aria-label={t.close}
             className={cx(
-              'flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:border-white/25 hover:text-white',
+              'flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#71717a] hover:bg-white/[0.06] hover:text-[#f4f4f5]',
               FOCUS_RING,
             )}
           >
-            <X size={14} aria-hidden="true" />
+            <X size={15} aria-hidden="true" />
           </button>
         </header>
 
@@ -334,7 +334,7 @@ function ReportDialog({ target, onClose }: { target: CharacterNameReportTarget; 
 
           {done ? (
             <div className="flex flex-col items-center gap-3 py-3 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#7cf3ff]/35 bg-[#7cf3ff]/12 text-[#7cf3ff]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)]/15 text-[var(--accent)]">
                 <Check size={18} strokeWidth={2.5} aria-hidden="true" />
               </div>
               <p className="text-[13px] leading-relaxed text-zinc-200">
@@ -414,7 +414,7 @@ function ReportDialog({ target, onClose }: { target: CharacterNameReportTarget; 
                   type="submit"
                   disabled={status === 'submitting'}
                   className={cx(
-                    'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#7cf3ff]/40 bg-[#7cf3ff]/15 px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#7cf3ff]/25 disabled:cursor-wait disabled:opacity-60',
+                    'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-[12px] font-medium text-[#0b0b0c] transition-all hover:brightness-105 disabled:cursor-wait disabled:opacity-60',
                     FOCUS_RING,
                   )}
                 >
